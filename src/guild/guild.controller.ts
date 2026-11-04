@@ -1,7 +1,8 @@
 import { Body, Controller, Get, Inject, Logger, Param, Patch, Post, Req } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { EventGateway } from '../event/event.gateway';
-import { CACHE_MANAGER, CacheStore } from '@nestjs/cache-manager';
+import { CACHE_MANAGER } from '@nestjs/cache-manager';
+import type { Cache } from 'cache-manager';
 import { GuildHasDto } from './dto/guild-has.dto';
 import { SendMessageDto } from './dto/send-message.dto';
 import { GuildService } from './guild.service';
@@ -16,7 +17,7 @@ export class GuildController {
 
   constructor(
     private readonly eventService: EventGateway,
-    @Inject(CACHE_MANAGER) private cacheManager: CacheStore,
+    @Inject(CACHE_MANAGER) private cacheManager: Cache,
 
     private readonly guildService: GuildService,
   ) { }
@@ -37,7 +38,7 @@ export class GuildController {
 
       bestGuildObject = { guilds, totalGuild: totalGuild.reduce((a, b) => a + b, 0) }
       if (bestGuildObject?.guilds?.length > 0 && bestGuildObject?.totalGuild) {
-        this.cacheManager.set('BEST_GUILD', bestGuildObject, { ttl: 600 });
+        this.cacheManager.set('BEST_GUILD', bestGuildObject, 600 * 1000);
       }
 
       return bestGuildObject
@@ -102,7 +103,7 @@ export class GuildController {
       guildConfiguration = await this.guildService.getConfig(`${request.headers.guildid}`)
 
       if (!guildConfiguration) return new GuildConfigurationDoesntException()
-      this.cacheManager.set(`guild-config:${request.headers.guildid}`, guildConfiguration, { ttl: 1800 });
+      this.cacheManager.set(`guild-config:${request.headers.guildid}`, guildConfiguration, 1800 * 1000);
 
       return guildConfiguration
     }

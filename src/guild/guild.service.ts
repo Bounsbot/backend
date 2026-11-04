@@ -4,7 +4,8 @@ import { Model } from 'mongoose';
 import { GuildConfiguration, GuildConfigurationDocument } from './schemas/guildConfiguration.schema';
 import { EventGateway } from 'src/event/event.gateway';
 import { ConfigurationNotExistException } from './guild.exception';
-import { CACHE_MANAGER, CacheStore } from '@nestjs/cache-manager';
+import { CACHE_MANAGER } from '@nestjs/cache-manager';
+import type { Cache } from 'cache-manager';
 
 @Injectable()
 export class GuildService {
@@ -13,7 +14,7 @@ export class GuildService {
         private guildConfiguration: Model<GuildConfigurationDocument>,
 
         private eventService: EventGateway,
-        @Inject(CACHE_MANAGER) private cacheManager: CacheStore,
+        @Inject(CACHE_MANAGER) private cacheManager: Cache,
     ) { }
 
     async getRoleLevelConfiguration(guildId: String) {

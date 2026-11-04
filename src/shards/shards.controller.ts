@@ -1,14 +1,15 @@
 import { Controller, Get, Inject, Param } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { EventGateway } from '../event/event.gateway';
-import { CACHE_MANAGER, CacheStore } from '@nestjs/cache-manager';
+import { CACHE_MANAGER } from '@nestjs/cache-manager';
+import type { Cache } from 'cache-manager';
 
 @Controller('shards')
 @ApiTags('shards')
 export class ShardsController {
   constructor(
     private readonly eventService: EventGateway,
-    @Inject(CACHE_MANAGER) private cacheManager: CacheStore,
+    @Inject(CACHE_MANAGER) private cacheManager: Cache,
   ) { }
 
   @Get()
@@ -38,7 +39,7 @@ export class ShardsController {
     }
 
     if (!shardsInfo.every(e => e.status === -1)) {
-      this.cacheManager.set('SHARDS_INFO', shardsInfo, { ttl: 20 });
+      this.cacheManager.set('SHARDS_INFO', shardsInfo, 20 * 1000);
     }
 
     return shardsInfo;

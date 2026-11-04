@@ -1,11 +1,12 @@
-import { CACHE_MANAGER, CacheStore } from '@nestjs/cache-manager';
+import { CACHE_MANAGER } from '@nestjs/cache-manager';
+import type { Cache } from 'cache-manager';
 import { Controller, Get, Inject } from '@nestjs/common';
 
 @Controller()
 export class AppController {
   constructor(
     @Inject(CACHE_MANAGER)
-    private cacheManager: CacheStore,
+    private cacheManager: Cache,
   ) {}
 
   @Get()
@@ -17,7 +18,7 @@ export class AppController {
     await this.cacheManager.set(
       new Date().toISOString(),
       [{ id: 1, name: 'Nest' }],
-      { ttl: 100 },
+      100 * 1000,
     );
 
     return [{ id: 1, name: 'Nest' }];
