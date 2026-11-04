@@ -1,7 +1,8 @@
 import { Controller, Get, Inject, Logger } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { EventGateway } from '../event/event.gateway';
-import { CACHE_MANAGER, CacheStore } from '@nestjs/cache-manager';
+import { CACHE_MANAGER } from '@nestjs/cache-manager';
+import type { Cache } from 'cache-manager';
 import { RetrieveCommandsException } from './commands.exception';
 
 @Controller('commands')
@@ -11,7 +12,7 @@ export class CommandsController {
 
   constructor(
     private readonly eventService: EventGateway,
-    @Inject(CACHE_MANAGER) private cacheManager: CacheStore,
+    @Inject(CACHE_MANAGER) private cacheManager: Cache,
   ) { }
 
   @Get()
@@ -32,7 +33,7 @@ export class CommandsController {
       const response = await this.eventService.server.timeout(20000).to(firstSocket).emitWithAck('COMMANDS');
 
       commands = response.find((e) => e != null);
-      this.cacheManager.set('COMMANDS', commands, { ttl: 10800 });
+      this.cacheManager.set('COMMANDS', commands, 10800 * 1000);
       return commands;
 
     } catch (e) {

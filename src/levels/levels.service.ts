@@ -3,7 +3,8 @@ import { Model } from 'mongoose';
 import { GlobalLevel, GlobalLevelDocument } from './schemas/globalLevel.schema';
 import { GuildLevel, GuildLevelDocument } from './schemas/guildLevel.schema';
 import { InjectModel } from '@nestjs/mongoose';
-import { CACHE_MANAGER, CacheStore } from '@nestjs/cache-manager';
+import { CACHE_MANAGER } from '@nestjs/cache-manager';
+import type { Cache } from 'cache-manager';
 
 @Injectable()
 export class LevelsService {
@@ -14,7 +15,7 @@ export class LevelsService {
         @InjectModel(GuildLevel.name)
         private guildLevel: Model<GuildLevelDocument>,
 
-        @Inject(CACHE_MANAGER) private cacheManager: CacheStore,
+        @Inject(CACHE_MANAGER) private cacheManager: Cache,
     ) { }
 
     async findAll() {
@@ -28,7 +29,7 @@ export class LevelsService {
 
         globalLevel = await this.globalLevel.find({ dataCollection: true }, { identifiant: -1, username: -1, xp: -1, nbMessage: -1, picture: -1 }).sort({ xp: -1 }).limit(limit).skip(100 * page).exec()
 
-        this.cacheManager.set('GLOBAL_LEVELS_' + page + '_' + limit, globalLevel, { ttl: 120 })
+        this.cacheManager.set('GLOBAL_LEVELS_' + page + '_' + limit, globalLevel, 120 * 1000)
 
         return globalLevel
     }

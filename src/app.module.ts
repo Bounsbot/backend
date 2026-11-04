@@ -1,9 +1,8 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AppController } from './app.controller';
-import { CacheModule, CacheStore } from '@nestjs/cache-manager';
-import { redisStore } from 'cache-manager-redis-store';
-import type { RedisClientOptions } from 'redis';
+import { CacheModule } from '@nestjs/cache-manager';
+import { createKeyv } from '@keyv/redis';
 import { HealthModule } from './health/health.module';
 import { ScheduleModule } from '@nestjs/schedule';
 import { EventModule } from './event/event.module';
@@ -17,16 +16,12 @@ import { InfractionsModule } from './infractions/infractions.module';
 
 @Module({
   imports: [
-    CacheModule.registerAsync<RedisClientOptions>({
+    CacheModule.registerAsync({
       isGlobal: true,
       useFactory: async () => ({
-        store: (await redisStore({
-          socket: {
-            host: 'redis',
-            port: Number(process.env.REDIS_PORT),
-          },
-          password: process.env.REDIS_PASSWORD,
-        })) as unknown as CacheStore,
+        stores: [
+          createKeyv(`redis://:${process.env.REDIS_PASSWORD}@redis:${process.env.REDIS_PORT}`),
+        ],
       }),
     }),
     MongooseModule.forRoot(process.env.MONGO_URI),

@@ -2,7 +2,8 @@ import { Inject, Injectable } from '@nestjs/common';
 import { Model } from 'mongoose';
 import { Infractions, InfractionsDocument } from './schemas/Infractions.schema';
 import { InjectModel } from '@nestjs/mongoose';
-import { CACHE_MANAGER, CacheStore } from '@nestjs/cache-manager';
+import { CACHE_MANAGER } from '@nestjs/cache-manager';
+import type { Cache } from 'cache-manager';
 import { EventGateway } from 'src/event/event.gateway';
 
 @Injectable()
@@ -12,7 +13,7 @@ export class InfractionsService {
         private infractions: Model<InfractionsDocument>,
 
         private eventService: EventGateway,
-        @Inject(CACHE_MANAGER) private cacheManager: CacheStore,
+        @Inject(CACHE_MANAGER) private cacheManager: Cache,
     ) { }
 
     async generateInfractionStats(guildId: String) {
