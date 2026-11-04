@@ -26,7 +26,9 @@ export class GuildService {
 
         let roles = configuration.gainRolesLevels.sort((a, b) => a.level - b.level)
 
-        let roleChecker = (await this.eventService.server.timeout(20000).emitWithAck('ROLE_LEVEL_UPDATE', guildId, roles)).find((e) => e !== null)
+        const shardSocket = this.eventService.getShardSocket(guildId as string);
+        const target = shardSocket ? this.eventService.server.to(shardSocket) : this.eventService.server;
+        let roleChecker = (await target.timeout(20000).emitWithAck('ROLE_LEVEL_UPDATE', guildId, roles)).find((e) => e !== null)
 
         if (roles.length != roleChecker.length) {
             configuration.gainRolesLevels = roleChecker

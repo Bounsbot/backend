@@ -51,13 +51,11 @@ export class ShardsController {
     status: 200,
     description: 'Returns the shard id where the guild is located',
   })
-  async locateGuildInShard(@Param('id') id: string) {
+  locateGuildInShard(@Param('id') id: string) {
     try {
-      const getInfo = await this.eventService.server.timeout(20000).emitWithAck('FETCH_CLIENT_VALUES', "client.guilds.cache.has('" + id + "') ? process.env.SHARDS_ID : null");
-      const located = getInfo.find((e) => e !== null);
-      return { shard: located || null }
-    } catch (e) {
-      console.error(e);
+      const shardId = Number(BigInt(id) >> 22n) % this.eventService.shardsCount;
+      return { shard: String(shardId) }
+    } catch {
       return { shard: null }
     }
   }

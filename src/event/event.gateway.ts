@@ -19,14 +19,12 @@ export class EventGateway
   implements OnGatewayConnection, OnGatewayDisconnect, OnGatewayInit {
   private readonly logger = new Logger(EventGateway.name);
 
-  constructor(
-
-  ) { }
+  constructor() { }
 
   @WebSocketServer()
   server: Namespace;
 
-  shards: Array<any> = Array.from({ length: process.env.SHARD_COUNT ? parseInt(process.env.SHARD_COUNT) : 1 }, (e, i) => (null));
+  shards: Array<string | null> = Array.from({ length: process.env.SHARD_COUNT ? parseInt(process.env.SHARD_COUNT) : 1 }, () => null);
   shardsCount: number = process.env.SHARD_COUNT ? parseInt(process.env.SHARD_COUNT) : 1
 
   afterInit(): void {
@@ -35,6 +33,8 @@ export class EventGateway
 
   async handleDisconnect(socket: BounsbotSocket) {
     this.logger.log(`Socket ${socket.id} disconnected`);
+    const idx = this.shards.indexOf(socket.id);
+    if (idx !== -1) this.shards[idx] = null;
     socket.disconnect();
   }
 
@@ -58,8 +58,17 @@ export class EventGateway
     }
   }
 
-  private disconnect(socket: BounsbotSocket) {
-    socket.disconnect();
+  /**
+   * Retourne le socket.id du shard responsable d'une guild.
+   * Formule Discord : shardId = (guildId >> 22) % shardCount
+   */
+  getShardSocket(guildId: string): string | null {
+    try {
+      const shardId = Number(BigInt(guildId) >> 22n) % this.shardsCount;
+      return this.shards[shardId] ?? null;
+    } catch {
+      return null;
+    }
   }
 
   @SubscribeMessage('FETCH_CLIENT_VALUES')
@@ -116,9 +125,11 @@ export class EventGateway
   }
 
   @SubscribeMessage('SEND_MESSAGE')
-  async sendMessage(@ConnectedSocket() socket: BounsbotSocket, @MessageBody() messageObject: Object): Promise<any> {
+  async sendMessage(@ConnectedSocket() socket: BounsbotSocket, @MessageBody() messageObject: any): Promise<any> {
     try {
-      const shardsResponse = await this.server.timeout(20000).emitWithAck('SEND_MESSAGE', messageObject);
+      const shardSocket = this.getShardSocket(messageObject?.guildId);
+      const target = shardSocket ? this.server.to(shardSocket) : this.server;
+      const shardsResponse = await target.timeout(20000).emitWithAck('SEND_MESSAGE', messageObject);
 
       return shardsResponse.find((e) => e !== null) || {
         success: false,
