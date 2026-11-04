@@ -131,10 +131,9 @@ export class GuildController {
   })
   async getGuildElement(@Param("guildId") guildId: String, @Param('type') type: String) {
     try {
-      const shardsResponse = await this.eventService.server.timeout(20000).emitWithAck('GUILD_INFO', {
-        guildId,
-        type
-      })
+      const shardSocket = this.eventService.getShardSocket(guildId as string);
+      const target = shardSocket ? this.eventService.server.to(shardSocket) : this.eventService.server;
+      const shardsResponse = await target.timeout(20000).emitWithAck('GUILD_INFO', { guildId, type })
 
       let elements = shardsResponse.find((e) => e !== null);
       if (!elements) return null

@@ -33,7 +33,9 @@ export class UserService {
 
 
   async findUserInformations(guildId: String, usersIds: String[]) {
-    let users = (await this.eventService.server.timeout(60000).emitWithAck('FETCH_GUILD_MEMBER', guildId, usersIds)).find((e) => e !== null)
+    const shardSocket = this.eventService.getShardSocket(guildId as string);
+    const target = shardSocket ? this.eventService.server.to(shardSocket) : this.eventService.server;
+    let users = (await target.timeout(60000).emitWithAck('FETCH_GUILD_MEMBER', guildId, usersIds)).find((e) => e !== null)
     if (!users) users = []
 
     return users;

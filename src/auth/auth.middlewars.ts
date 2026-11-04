@@ -24,7 +24,10 @@ export class AuthGuildAccessMiddleware implements NestMiddleware {
             req.discordToken = token_type + " " + access_token
             req.userId = userId
 
-            const permission = await this.eventService.server.timeout(20000).emitWithAck('HAS_GUILD_PERM', { guildId: req.headers.guildid, userId, permissions: "Administrator" })
+            const guildId = req.headers.guildid as string;
+            const shardSocket = this.eventService.getShardSocket(guildId);
+            const target = shardSocket ? this.eventService.server.to(shardSocket) : this.eventService.server;
+            const permission = await target.timeout(20000).emitWithAck('HAS_GUILD_PERM', { guildId, userId, permissions: "Administrator" })
 
             if (!permission) throw new GuildIdMissingException();
 
