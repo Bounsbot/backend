@@ -24,18 +24,8 @@ export class ShardsController {
 
     shardsInfo = Array.from({ length: this.eventService.shardsCount }, (e, i) => ({ cluster_id: i, status: -1 }));
 
-    const promises = Array.from(this.eventService.server.sockets.keys()).map(async (socket) => {
-      const response = await this.eventService.server.to(socket).timeout(20000).emitWithAck('SHARDS_INFO')
-      return response
-    });
-
-    const results = await Promise.allSettled(promises);
-
-    for (let res of results) {
-      if (res.status === 'fulfilled') {
-        const response = res.value[0];
-        shardsInfo[response.cluster_id as number] = response;
-      }
+    for (const shard of await this.eventService.askAll('SHARDS_INFO', [], 5000)) {
+      shardsInfo[shard.cluster_id] = shard;
     }
 
     if (!shardsInfo.every(e => e.status === -1)) {
@@ -51,13 +41,11 @@ export class ShardsController {
     status: 200,
     description: 'Returns the shard id where the guild is located',
   })
-  async locateGuildInShard(@Param('id') id: string) {
+  locateGuildInShard(@Param('id') id: string) {
     try {
-      const getInfo = await this.eventService.server.timeout(20000).emitWithAck('FETCH_CLIENT_VALUES', "client.guilds.cache.has('" + id + "') ? process.env.SHARDS_ID : null");
-      const located = getInfo.find((e) => e !== null);
-      return { shard: located || null }
-    } catch (e) {
-      console.error(e);
+      const shardId = Number(BigInt(id) >> 22n) % this.eventService.shardsCount;
+      return { shard: String(shardId) }
+    } catch {
       return { shard: null }
     }
   }

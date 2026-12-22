@@ -2,7 +2,7 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Expose } from 'class-transformer';
 import { Document } from 'mongoose';
 
-@Schema()
+@Schema({ _id: false })
 class DirectMessageWelcomeConfiguration extends Document {
     @Prop({ type: Boolean, default: false })
     @Expose()
@@ -28,7 +28,7 @@ class DirectMessageWelcomeConfiguration extends Document {
     embeds: Array<Object>;
 }
 
-@Schema()
+@Schema({ _id: false })
 class GuildWelcomeConfiguration extends Document {
     @Prop({ type: Number, default: 0 })
     @Expose()
@@ -42,7 +42,7 @@ class GuildWelcomeConfiguration extends Document {
     @Expose()
     content: String;
 
-    @Prop({ type: Boolean, default: true })
+    @Prop({ type: Boolean, default: false })
     @Expose()
     ping: Boolean;
 
@@ -58,22 +58,22 @@ class GuildWelcomeConfiguration extends Document {
     @Expose()
     colorAmbiance: String;
 
-    @Prop({ type: String, default: "#D89D20" })
+    @Prop({ type: String, default: "#FFFFFF" })
     @Expose()
     colorText: String;
 
-    @Prop({ type: String, default: "https://media.discordapp.net/attachments/1014101467126304798/1055788116486660166/image.png" })
+    @Prop({ type: String, default: "https://i.imgur.com/0QIj93P.png" })
     @Expose()
     background: String;
 }
 
-@Schema()
+@Schema({ _id: false })
 export class WelcomeConfiguration extends Document {
-    @Prop({ type: DirectMessageWelcomeConfiguration })
+    @Prop({ type: DirectMessageWelcomeConfiguration, default: {} })
     @Expose()
     DM: DirectMessageWelcomeConfiguration;
 
-    @Prop({ type: GuildWelcomeConfiguration })
+    @Prop({ type: GuildWelcomeConfiguration, default: {} })
     @Expose()
     guild: GuildWelcomeConfiguration;
 }

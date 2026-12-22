@@ -2,7 +2,7 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Expose } from 'class-transformer';
 import { Document } from 'mongoose';
 
-@Schema()
+@Schema({ _id: false })
 export class PalierConfiguration extends Document {
     @Prop({ type: String, default: null })
     @Expose()

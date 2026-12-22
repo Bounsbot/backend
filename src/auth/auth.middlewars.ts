@@ -1,69 +1,71 @@
-import { Injectable, Logger, NestMiddleware } from '@nestjs/common';
+import { Inject, Injectable, NestMiddleware } from '@nestjs/common';
 import { Response, NextFunction } from 'express';
-import { AuthUnauthorizedException, GuildIdMissingException } from './auth.exception';
+import { AuthGuildPermissionException, AuthUnauthorizedException, GuildIdMissingException } from './auth.exception';
 import { EventGateway } from 'src/event/event.gateway';
 import { JwtService } from '@nestjs/jwt';
 import { BounsbotRequest } from '../@types/BounsbotReq';
+import { BotUnavailableException } from 'src/event/event.exception';
+import { CACHE_MANAGER } from '@nestjs/cache-manager';
+import type { Cache } from 'cache-manager';
+import { adminGuilds } from './utils/guilds';
 
+/** Lit la session signée, lève une erreur si elle est absente, fausse ou expirée */
+const readSession = (req: BounsbotRequest, jwtService: JwtService) => {
+    const { access_token, token_type, userId } = jwtService.verify(req.headers.authorization.split(" ")[1]);
+    if (!userId) throw new AuthUnauthorizedException();
+
+    req.discordToken = `${token_type} ${access_token}`;
+    req.userId = userId;
+}
+
+/** La guild vérifiée est celle de l'en-tête `guildid` : les routes doivent lire celle-là, jamais celle de l'URL ou du corps */
 @Injectable()
 export class AuthGuildAccessMiddleware implements NestMiddleware {
-    private readonly logger = new Logger(AuthGuildAccessMiddleware.name);
-
     constructor(
         private eventService: EventGateway,
         private jwtService: JwtService,
+        @Inject(CACHE_MANAGER) private cacheManager: Cache,
     ) { }
 
 
     async use(req: BounsbotRequest, res: Response, next: NextFunction) {
         try {
-            const token = req.headers.authorization.split(" ")[1];
-
-            const { access_token, token_type, userId } = this.jwtService.verify(token);
-
-            req.discordToken = token_type + " " + access_token
-            req.userId = userId
-
-            const permission = await this.eventService.server.timeout(20000).emitWithAck('HAS_GUILD_PERM', { guildId: req.headers.guildid, userId, permissions: "Administrator" })
-
-            if (!permission) throw new GuildIdMissingException();
-
-            if (!permission.find((hasPerm) => hasPerm == true)) {
-                throw new AuthUnauthorizedException();
-            }
-            else {
-                next();
-            }
+            readSession(req, this.jwtService);
         }
-        catch (e) {
-            this.logger.error(e);
+        catch {
             throw new AuthUnauthorizedException();
         }
+
+        const guildId = req.headers.guildid as string;
+        if (!/^\d{17,20}$/.test(guildId)) throw new GuildIdMissingException();
+
+        const allowed = await this.eventService.askGuild<boolean>(guildId, 'HAS_GUILD_PERM', [{ guildId, userId: req.userId, permissions: 'Administrator' }])
+            .catch(async (error) => {
+                if (!(error instanceof BotUnavailableException)) throw error;
+                // bot en panne : Discord dit lui-même si la personne est admin
+                return (await adminGuilds(req.discordToken, req.userId, this.cacheManager)).some(guild => guild.id == guildId);
+            });
+        if (!allowed) throw new AuthGuildPermissionException();
+
+        next();
     }
 }
 
 
 @Injectable()
 export class AuthMiddleware implements NestMiddleware {
-    private readonly logger = new Logger(AuthMiddleware.name);
-
     constructor(
         private jwtService: JwtService,
     ) { }
 
     async use(req: BounsbotRequest, res: Response, next: NextFunction) {
         try {
-            const token = req.headers.authorization.split(" ")[1];
-            const { access_token, token_type, userId } = this.jwtService.verify(token);
-
-            req.discordToken = token_type + " " + access_token
-            req.userId = userId
-
-            next();
+            readSession(req, this.jwtService);
         }
-        catch (e) {
-            this.logger.error(e);
+        catch {
             throw new AuthUnauthorizedException();
         }
+
+        next();
     }
 }

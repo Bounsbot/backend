@@ -9,6 +9,9 @@ import { PalierConfiguration } from './nested/PalierConfiguration.schema';
 import { gainRolesLevelsConfiguration } from './nested/gainRolesLevels.schema';
 import { LogsConfiguration } from './nested/logsConfiguration.schema';
 import { AutoInfractions } from './nested/autoInfractions.schema';
+import { TicketsConfiguration } from './nested/ticketsConfiguration.schema';
+
+const ChannelRule = new mongoose.Schema({ type: { type: String, enum: ['MEDIA', 'EMOTE', 'SLASHCOMMAND', 'MEDIA_LINK', 'POLL'] } }, { _id: false });
 
 // export type GlobalLevelDocument = GlobalLevel & Document;
 export type GuildConfigurationDocument = HydratedDocument<GuildConfiguration>;
@@ -20,9 +23,6 @@ export type GuildConfigurationDocument = HydratedDocument<GuildConfiguration>;
 export class GuildConfiguration {
   @Prop({ type: String, unique: true })
   guild: String;
-
-  @Prop({ type: String, default: "0" })
-  logChannel: String;
 
   @Prop({ type: Boolean, default: false })
   sheesh: Boolean;
@@ -58,9 +58,6 @@ export class GuildConfiguration {
   idChannelTwitchTchat: String;
 
   @Prop({ type: Boolean, default: false })
-  raid: Boolean;
-
-  @Prop({ type: Boolean, default: false })
   camDisabled: Boolean;
 
   @Prop({ type: Array, default: [] })
@@ -72,16 +69,16 @@ export class GuildConfiguration {
   @Prop({ type: Boolean, default: true })
   sendAchievement: Boolean;
 
-  @Prop({ type: DiscordStreak })
+  @Prop({ type: DiscordStreak, default: {} })
   discordStreak: DiscordStreak;
 
-  @Prop({ type: RenameConfiguration })
+  @Prop({ type: RenameConfiguration, default: {} })
   renameConfig: RenameConfiguration
 
   @Prop({ type: String, default: null })
   muteRole: String
 
-  @Prop({ type: WelcomeConfiguration, default: null })
+  @Prop({ type: WelcomeConfiguration, default: {} })
   welcome: WelcomeConfiguration
 
   @Prop({ type: String })
@@ -96,14 +93,20 @@ export class GuildConfiguration {
   @Prop({ type: String })
   rankOverlayColor: String
 
-  @Prop({ type: WelcomeRoleConfiguration })
+  @Prop({ type: WelcomeRoleConfiguration, default: {} })
   welcomeRole: WelcomeRoleConfiguration
 
   @Prop({ type: Map, default: [] })
   reactionChannel: Map<String, Array<String>>
 
-  @Prop({ type: Array, default: [] })
+  @Prop({ type: Map, of: [ChannelRule], default: {} })
   channelOnly: Map<string, Array<Object>>
+
+  @Prop({ type: [String], default: [] })
+  channelAutoThread: string[]
+
+  @Prop({ type: TicketsConfiguration, default: {} })
+  tickets: TicketsConfiguration
 
   @Prop({ type: Array<gainRolesLevelsConfiguration>, default: [] })
   gainRolesLevels: Array<gainRolesLevelsConfiguration>
@@ -123,10 +126,10 @@ export class GuildConfiguration {
   @Prop({ type: String, default: null })
   xpMessage: String
 
-  @Prop({ type: XpConfiguration })
+  @Prop({ type: XpConfiguration, default: {} })
   xpConfig: XpConfiguration
 
-  @Prop({ type: Boolean, default: true })
+  @Prop({ type: Boolean, default: false })
   oldCommand: Boolean
 
   @Prop({ type: String, default: null })
@@ -135,7 +138,7 @@ export class GuildConfiguration {
   @Prop({ type: String, default: null })
   counterChannel: { type: String, default: null }
 
-  @Prop({ type: Boolean, default: null })
+  @Prop({ type: Boolean, default: false })
   counterAcceptDuplication: Boolean
 
   @Prop({ type: PalierConfiguration })
@@ -161,6 +164,9 @@ export class GuildConfiguration {
 
   @Prop({ type: String, default: null })
   banAppealUrl: String
+
+  @Prop({ type: Number, default: 40, min: 0, max: 100 })
+  volumeLevel: Number
 
   @Prop({
     type: Array<AutoInfractions>, default: []

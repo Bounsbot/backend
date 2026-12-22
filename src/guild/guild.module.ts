@@ -4,6 +4,9 @@ import { EventModule } from '../event/event.module';
 import { GuildService } from './guild.service';
 import { MongooseModule } from '@nestjs/mongoose';
 import { GuildConfigurationSchema } from './schemas/guildConfiguration.schema';
+import { ContentController } from './content.controller';
+import { Ticketing, TicketingSchema } from './schemas/ticketing.schema';
+import { RecurrentMessage, RecurrentMessageSchema } from './schemas/recurrentMessage.schema';
 import { AuthGuildAccessMiddleware } from '../auth/auth.middlewars';
 import { JwtModule } from '@nestjs/jwt';
 
@@ -13,13 +16,15 @@ import { JwtModule } from '@nestjs/jwt';
     EventModule,
     MongooseModule.forFeature([
       { name: 'GuildConfiguration', schema: GuildConfigurationSchema },
+      { name: Ticketing.name, schema: TicketingSchema },
+      { name: RecurrentMessage.name, schema: RecurrentMessageSchema },
     ]),
     JwtModule.register({
       secret: process.env.SECRET_JWT,
       signOptions: { expiresIn: '600000s' },
     }),
   ],
-  controllers: [GuildController],
+  controllers: [ContentController, GuildController],
   providers: [GuildService],
 })
 export class GuildModule implements NestModule {
@@ -28,7 +33,6 @@ export class GuildModule implements NestModule {
       .apply(AuthGuildAccessMiddleware)
       .exclude(
         { path: 'guilds/best', method: RequestMethod.ALL },
-        { path: 'guilds/has', method: RequestMethod.ALL },
       )
       .forRoutes('guilds');
   }

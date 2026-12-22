@@ -11,6 +11,7 @@ import {
 import { Namespace } from 'socket.io';
 import { Logger } from '@nestjs/common';
 import { BounsbotSocket } from '../@types/BounsbotSocket';
+import { BotUnavailableException } from './event.exception';
 
 @WebSocketGateway(Number(process.env.API_WEBSOCKET_PORT) || 3501, {
   namespace: 'event',
@@ -19,14 +20,12 @@ export class EventGateway
   implements OnGatewayConnection, OnGatewayDisconnect, OnGatewayInit {
   private readonly logger = new Logger(EventGateway.name);
 
-  constructor(
-
-  ) { }
+  constructor() { }
 
   @WebSocketServer()
   server: Namespace;
 
-  shards: Array<any> = Array.from({ length: process.env.SHARD_COUNT ? parseInt(process.env.SHARD_COUNT) : 1 }, (e, i) => (null));
+  shards: Array<string | null> = Array.from({ length: process.env.SHARD_COUNT ? parseInt(process.env.SHARD_COUNT) : 1 }, () => null);
   shardsCount: number = process.env.SHARD_COUNT ? parseInt(process.env.SHARD_COUNT) : 1
 
   afterInit(): void {
@@ -35,6 +34,8 @@ export class EventGateway
 
   async handleDisconnect(socket: BounsbotSocket) {
     this.logger.log(`Socket ${socket.id} disconnected`);
+    const idx = this.shards.indexOf(socket.id);
+    if (idx !== -1) this.shards[idx] = null;
     socket.disconnect();
   }
 
@@ -58,8 +59,51 @@ export class EventGateway
     }
   }
 
-  private disconnect(socket: BounsbotSocket) {
-    socket.disconnect();
+  /**
+   * Retourne le socket.id du shard responsable d'une guild.
+   * Formule Discord : shardId = (guildId >> 22) % shardCount
+   */
+  getShardSocket(guildId: string): string | null {
+    try {
+      const shardId = Number(BigInt(guildId) >> 22n) % this.shardsCount;
+      return this.shards[shardId] ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Interroge toutes les shards connectées ; une shard muette n'empêche pas de lire les autres */
+  async askAll<T = any>(event: string, args: any[] = [], timeout = 10000): Promise<T[]> {
+    return this.ask<T>(this.server, event, args, timeout);
+  }
+
+  /** Interroge la shard d'une guild, null si la guild lui est inconnue */
+  async askGuild<T = any>(guildId: string, event: string, args: any[] = [], timeout = 10000): Promise<T | null> {
+    const socket = this.getShardSocket(guildId);
+    if (!socket) throw new BotUnavailableException();
+
+    return this.first(await this.ask<T>(this.server.to(socket), event, args, timeout));
+  }
+
+  /** Interroge une shard au hasard, pour ce que toutes savent */
+  async askAny<T = any>(event: string, args: any[] = [], timeout = 10000): Promise<T | null> {
+    const sockets = this.shards.filter(Boolean);
+    if (!sockets.length) throw new BotUnavailableException();
+
+    const socket = sockets[Math.floor(Math.random() * sockets.length)];
+    return this.first(await this.ask<T>(this.server.to(socket), event, args, timeout));
+  }
+
+  private async ask<T>(target: any, event: string, args: any[], timeout: number): Promise<T[]> {
+    return target.timeout(timeout).emitWithAck(event, ...args).catch((error) => {
+      this.logger.warn(`${event} : ${error.message}`);
+      return error.responses ?? [];
+    });
+  }
+
+  private first<T>(responses: T[]): T | null {
+    if (!responses.length) throw new BotUnavailableException();
+    return responses.find((response) => response !== null) ?? null;
   }
 
   @SubscribeMessage('FETCH_CLIENT_VALUES')
@@ -116,9 +160,11 @@ export class EventGateway
   }
 
   @SubscribeMessage('SEND_MESSAGE')
-  async sendMessage(@ConnectedSocket() socket: BounsbotSocket, @MessageBody() messageObject: Object): Promise<any> {
+  async sendMessage(@ConnectedSocket() socket: BounsbotSocket, @MessageBody() messageObject: any): Promise<any> {
     try {
-      const shardsResponse = await this.server.timeout(20000).emitWithAck('SEND_MESSAGE', messageObject);
+      const shardSocket = this.getShardSocket(messageObject?.guildId);
+      const target = shardSocket ? this.server.to(shardSocket) : this.server;
+      const shardsResponse = await target.timeout(20000).emitWithAck('SEND_MESSAGE', messageObject);
 
       return shardsResponse.find((e) => e !== null) || {
         success: false,

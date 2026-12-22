@@ -2,7 +2,7 @@ import { Controller, Get } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import {
   HealthCheckService,
-  HttpHealthIndicator,
+  MongooseHealthIndicator,
   HealthCheck,
 } from '@nestjs/terminus';
 import { EventGateway } from '../event/event.gateway';
@@ -12,7 +12,7 @@ import { EventGateway } from '../event/event.gateway';
 export class HealthController {
   constructor(
     private health: HealthCheckService,
-    private http: HttpHealthIndicator,
+    private mongoose: MongooseHealthIndicator,
     private readonly eventService: EventGateway,
   ) { }
 
@@ -25,7 +25,11 @@ export class HealthController {
   @HealthCheck()
   check() {
     return this.health.check([
-      () => this.http.pingCheck('nestjs-docs', 'https://docs.nestjs.com'),
+      () => this.mongoose.pingCheck('mongo'),
+      () => {
+        const connected = this.eventService.shards.filter(Boolean).length;
+        return { bot: { status: connected == this.eventService.shardsCount ? 'up' : 'down', shards: `${connected}/${this.eventService.shardsCount}` } };
+      },
     ]);
   }
 }

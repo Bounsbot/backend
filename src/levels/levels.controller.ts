@@ -33,8 +33,10 @@ export class LevelsController {
     description: 'Returns the guild levels',
   })
   async locateGuildInShard(@Param('id') id: string, @Query("page", new DefaultValuePipe(0), ParseIntPipe) page: number = 0, @Query("limit", new DefaultValuePipe(100), ParseIntPipe) limit: number = 100) {
-    let rank = await this.levelsService.findGuildLevelWithPagination(id, page, limit)
-    let configuration = await this.guildService.getRoleLevelConfiguration(id)
+    const [rank, configuration] = await Promise.all([
+      this.levelsService.findGuildLevelWithPagination(id, page, limit),
+      this.guildService.getRoleLevelConfiguration(id),
+    ])
     let levelsRole = await this.guildService.checkLevelRoles(id, configuration)
 
     return {
