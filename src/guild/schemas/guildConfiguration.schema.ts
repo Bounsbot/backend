@@ -9,6 +9,9 @@ import { PalierConfiguration } from './nested/PalierConfiguration.schema';
 import { gainRolesLevelsConfiguration } from './nested/gainRolesLevels.schema';
 import { LogsConfiguration } from './nested/logsConfiguration.schema';
 import { AutoInfractions } from './nested/autoInfractions.schema';
+import { TicketsConfiguration } from './nested/ticketsConfiguration.schema';
+
+const ChannelRule = new mongoose.Schema({ type: { type: String, enum: ['MEDIA', 'EMOTE', 'SLASHCOMMAND', 'MEDIA_LINK', 'POLL'] } }, { _id: false });
 
 // export type GlobalLevelDocument = GlobalLevel & Document;
 export type GuildConfigurationDocument = HydratedDocument<GuildConfiguration>;
@@ -96,8 +99,14 @@ export class GuildConfiguration {
   @Prop({ type: Map, default: [] })
   reactionChannel: Map<String, Array<String>>
 
-  @Prop({ type: Array, default: [] })
+  @Prop({ type: Map, of: [ChannelRule], default: {} })
   channelOnly: Map<string, Array<Object>>
+
+  @Prop({ type: [String], default: [] })
+  channelAutoThread: string[]
+
+  @Prop({ type: TicketsConfiguration, default: {} })
+  tickets: TicketsConfiguration
 
   @Prop({ type: Array<gainRolesLevelsConfiguration>, default: [] })
   gainRolesLevels: Array<gainRolesLevelsConfiguration>
