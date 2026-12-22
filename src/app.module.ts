@@ -20,7 +20,7 @@ import { InfractionsModule } from './infractions/infractions.module';
       isGlobal: true,
       useFactory: async () => ({
         stores: [
-          createKeyv(`redis://:${process.env.REDIS_PASSWORD}@redis:${process.env.REDIS_PORT}`),
+          createKeyv(`redis://:${encodeURIComponent(process.env.REDIS_PASSWORD)}@redis:${process.env.REDIS_PORT}`),
         ],
       }),
     }),
