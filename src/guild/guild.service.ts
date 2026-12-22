@@ -42,8 +42,9 @@ export class GuildService {
     }
 
     async getConfig(guildId: string) {
-        // sans configuration enregistrée : les valeurs par défaut
-        return await this.guildConfiguration.findOne({ guild: guildId }).exec() ?? new this.guildConfiguration({ guild: guildId })
+        const saved = await this.guildConfiguration.findOne({ guild: guildId }).lean().exec() ?? {}
+        // absent ou null (anciennes données) : la valeur par défaut
+        return new this.guildConfiguration({ guild: guildId, ...Object.fromEntries(Object.entries(saved).filter(([, value]) => value !== null)) })
     }
 
     /**
