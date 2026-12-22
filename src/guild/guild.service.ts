@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { GuildConfiguration, GuildConfigurationDocument, GuildConfigurationSchema } from './schemas/guildConfiguration.schema';
@@ -60,6 +60,10 @@ export class GuildService {
         // seulement les réglages connus : ni opérateurs Mongo ($set…), ni identifiant de guild
         const changes = Object.fromEntries(Object.entries(body).filter(([key]) => EDITABLE.has(key)))
         if (!Object.keys(changes).length) throw new ConfigurationNotExistException()
+
+        // les validateurs de findOneAndUpdate ne descendent pas dans les Map (channelOnly)
+        const invalid = new this.guildConfiguration(changes).validateSync()
+        if (invalid) throw new BadRequestException(Object.keys(invalid.errors))
 
         const before = await this.guildConfiguration.findOneAndUpdate({ guild }, { $set: changes }, { upsert: true, runValidators: true }).lean().exec()
         await this.clearCache(guild)
