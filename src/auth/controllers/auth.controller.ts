@@ -1,9 +1,15 @@
-import { Controller, Get, Logger, Post, Query, Req } from '@nestjs/common';
+import { Controller, Get, Inject, Logger, Post, Query, Req } from '@nestjs/common';
 import { AuthService } from '../services/auth.service';
 import { EventGateway } from 'src/event/event.gateway';
 import { JwtService } from '@nestjs/jwt';
 import { BounsbotRequest } from 'src/@types/BounsbotReq';
-import { invalidTokenException } from '../auth.exception';
+import { AuthUnauthorizedException } from '../auth.exception';
+import { CACHE_MANAGER } from '@nestjs/cache-manager';
+import type { Cache } from 'cache-manager';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
+import { GuildConfiguration, GuildConfigurationDocument } from 'src/guild/schemas/guildConfiguration.schema';
+import { adminGuilds } from '../utils/guilds';
 
 @Controller('auth')
 export class AuthController {
@@ -13,34 +19,22 @@ export class AuthController {
     private readonly authService: AuthService,
     private readonly eventService: EventGateway,
     private readonly jwtService: JwtService,
+    @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
+    @InjectModel(GuildConfiguration.name) private readonly guildConfiguration: Model<GuildConfigurationDocument>,
   ) { }
 
   @Get('guilds')
   async getGuilds(@Req() request: BounsbotRequest) {
-    try {
-      const guilds = await this.authService.getGuilds(request.discordToken)
+    const guilds = await adminGuilds(request.discordToken, request.userId, this.cacheManager)
+    const present = new Set((await this.eventService.askAll<string[]>('GUILD_HAS', [{ has: guilds.map(guild => guild.id) }])).flat())
 
-      let guildAdmin = await guilds.filter(guild => guild.permissions === 2147483647)
-      let hasGuilds = []
+    // shard en panne : une configuration enregistrée indique que le bot est sur le serveur
+    const silent = guilds.filter(guild => !present.has(guild.id) && !this.eventService.getShardSocket(guild.id)).map(guild => guild.id)
+    if (silent.length) (await this.guildConfiguration.distinct('guild', { guild: { $in: silent } })).forEach(id => present.add(id))
 
-      try {
-        const shardsResponse = await this.eventService.server.timeout(20000).emitWithAck('GUILD_HAS', { has: guildAdmin.map(e => e.id) });
-        hasGuilds = shardsResponse.flat()
-
-        for (let guild of guildAdmin) {
-          guild.bot = hasGuilds.find((e) => e == guild.id) ? true : false
-        }
-      } catch (e) {
-        return [];
-      }
-
-      guildAdmin.sort((a, b) => (a.bot === b.bot) ? 0 : a.bot ? -1 : 1)
-
-      return guildAdmin;
-    }
-    catch (e) {
-      throw new invalidTokenException();
-    }
+    return guilds
+      .map(guild => ({ ...guild, bot: present.has(guild.id) }))
+      .sort((a, b) => Number(b.bot) - Number(a.bot))
   }
 
   @Get('user')
@@ -64,7 +58,7 @@ export class AuthController {
 
       const userResult = await this.authService.getUser(`${tokenResponseData?.token_type} ${tokenResponseData?.access_token}`)
 
-      this.authService.validateOAuth2({
+      await this.authService.validateOAuth2({
         discordId: userResult.id,
         accessToken: tokenResponseData.access_token,
         refreshToken: tokenResponseData.refresh_token,
@@ -99,10 +93,12 @@ export class AuthController {
   @Post('logout')
   logout(@Req() request: BounsbotRequest) {
 
-    const token = request.headers.authorization.split(" ")[1];
-
-    const { access_token, refresh_token, token_type, userId } = this.jwtService.verify(token);
-
-    return this.authService.removeToken(access_token);
+    try {
+      const { access_token } = this.jwtService.verify(request.headers.authorization.split(" ")[1]);
+      return this.authService.removeToken(access_token);
+    }
+    catch {
+      throw new AuthUnauthorizedException();
+    }
   }
 }

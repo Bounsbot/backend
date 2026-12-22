@@ -4,7 +4,7 @@ import { UserService } from './user.service';
 import { EventModule } from 'src/event/event.module';
 import { MongooseModule } from '@nestjs/mongoose';
 import { UserSchema } from './schemas/user.schema';
-import { AuthMiddleware } from 'src/auth/auth.middlewars';
+import { AuthGuildAccessMiddleware } from 'src/auth/auth.middlewars';
 import { JwtModule } from '@nestjs/jwt';
 
 @Module({
@@ -23,7 +23,7 @@ import { JwtModule } from '@nestjs/jwt';
 export class UserModule {
   configure(consumer: MiddlewareConsumer) {
     consumer
-      .apply(AuthMiddleware)
+      .apply(AuthGuildAccessMiddleware)
       .exclude(
         { path: 'user/vote', method: RequestMethod.POST },
       )

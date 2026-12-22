@@ -22,16 +22,19 @@ export class AuthService implements IAuthService {
   ) { }
 
   async getUser(token: string) {
-    const user = await fetch('https://discord.com/api/users/@me', {
+    const response = await fetch('https://discord.com/api/v10/users/@me', {
       headers: {
         authorization: token,
       },
-    }).then(r => r.json());
+    });
+    if (!response.ok) throw new invalidTokenException();
 
-    this.validateUser({
+    const user = await response.json();
+
+    await this.validateUser({
       identifiant: user.id,
       username: user.username,
-      picture: `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.webp`,
+      picture: user.avatar ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.webp` : `https://cdn.discordapp.com/embed/avatars/${Number((BigInt(user.id) >> 22n) % 6n)}.png`,
       email: user.email,
     });
 
@@ -39,7 +42,7 @@ export class AuthService implements IAuthService {
   }
 
   async getTokens(code: string): Promise<AccessTokenResponse> {
-    const token = await fetch('https://discord.com/api/oauth2/token', {
+    const token = await fetch('https://discord.com/api/v10/oauth2/token', {
       method: 'POST',
       body: new URLSearchParams({
         client_id: process.env.DISCORD_CLIENT_ID,
@@ -57,9 +60,9 @@ export class AuthService implements IAuthService {
   }
 
   async removeToken(token: string) {
-    this.auth.deleteOne({ accessToken: token });
+    await this.auth.deleteOne({ accessToken: token }).exec();
 
-    const res = await fetch('https://discord.com/api/oauth2/token/revoke', {
+    const res = await fetch('https://discord.com/api/v10/oauth2/token/revoke', {
       method: 'POST',
       body: new URLSearchParams({
         token,
@@ -71,43 +74,7 @@ export class AuthService implements IAuthService {
       },
     }).then(r => r.json());
 
-    console.log(res);
-
     return res;
-  }
-
-  async refreshTokens(refreshToken: string) {
-    const token = await fetch('https://discord.com/api/oauth2/token', {
-      method: 'POST',
-      body: new URLSearchParams({
-        client_id: process.env.DISCORD_CLIENT_ID,
-        client_secret: process.env.DISCORD_CLIENT_SECRET,
-        refresh_token: refreshToken,
-        grant_type: 'refresh_token',
-        redirect_uri: process.env.DISCORD_REDIRECT_URI,
-      }).toString(),
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-    }).then(r => r.json());
-
-    return token;
-  }
-
-  async getGuilds(token: string) {
-    const response = await fetch('https://discord.com/api/users/@me/guilds', {
-      headers: {
-        authorization: token,
-      },
-    })
-
-    if (response.status < 200 || response.status >= 300) {
-      throw new invalidTokenException();
-    }
-
-    const guilds = await response.json();
-
-    return guilds;
   }
 
   async validateUser(details: UserDetails) {

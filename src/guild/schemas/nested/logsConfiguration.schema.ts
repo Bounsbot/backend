@@ -2,7 +2,7 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Expose } from 'class-transformer';
 import { Document } from 'mongoose';
 
-@Schema()
+@Schema({ _id: false })
 export class LogsConfiguration extends Document {
     @Prop({ type: Array<String>, default: [] })
     @Expose()

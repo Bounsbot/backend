@@ -26,19 +26,15 @@ export class CommandsController {
 
     if (commands) return commands;
 
-    const firstSocket = this.eventService.server.sockets.keys().next().value;
-    if (!firstSocket) return [];
-
     try {
-      const response = await this.eventService.server.timeout(20000).to(firstSocket).emitWithAck('COMMANDS');
-
-      commands = response.find((e) => e != null);
-      this.cacheManager.set('COMMANDS', commands, 10800 * 1000);
-      return commands;
-
+      commands = await this.eventService.askAny('COMMANDS');
     } catch (e) {
       this.logger.error(e);
       throw new RetrieveCommandsException();
     }
+
+    // 10 minutes : une nouvelle version du bot peut changer ses commandes
+    if (commands) this.cacheManager.set('COMMANDS', commands, 600 * 1000);
+    return commands;
   }
 }

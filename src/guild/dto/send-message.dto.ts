@@ -5,16 +5,6 @@ import { Expose } from 'class-transformer';
 export class SendMessageDto {
   @ApiProperty({
     type: String,
-    description: 'Guild where channel is',
-    required: true,
-    example: '705198568067301457',
-  })
-  @IsNotEmpty()
-  @Expose()
-  guildId: string;
-
-  @ApiProperty({
-    type: String,
     description: 'guildChannel where you want to send this message',
     required: true,
     example: '996424096348897321',

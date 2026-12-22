@@ -28,7 +28,6 @@ export class GuildModule implements NestModule {
       .apply(AuthGuildAccessMiddleware)
       .exclude(
         { path: 'guilds/best', method: RequestMethod.ALL },
-        { path: 'guilds/has', method: RequestMethod.ALL },
       )
       .forRoutes('guilds');
   }

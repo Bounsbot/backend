@@ -2,7 +2,7 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Expose } from 'class-transformer';
 import { Document } from 'mongoose';
 
-@Schema()
+@Schema({ _id: false })
 export class XpConfiguration extends Document {
     @Prop({ type: Number, default: 1 })
     @Expose()
@@ -10,7 +10,7 @@ export class XpConfiguration extends Document {
 
     @Prop({ type: Boolean, default: false })
     @Expose()
-    disable: Boolean;
+    disabled: Boolean;
 
     @Prop({ type: String, default: "ALL_WITHOUT", enum: ['ALL_WITHOUT', 'WITHOUT_EXCEPT'] })
     @Expose()

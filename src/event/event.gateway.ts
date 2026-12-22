@@ -11,6 +11,7 @@ import {
 import { Namespace } from 'socket.io';
 import { Logger } from '@nestjs/common';
 import { BounsbotSocket } from '../@types/BounsbotSocket';
+import { BotUnavailableException } from './event.exception';
 
 @WebSocketGateway(Number(process.env.API_WEBSOCKET_PORT) || 3501, {
   namespace: 'event',
@@ -69,6 +70,40 @@ export class EventGateway
     } catch {
       return null;
     }
+  }
+
+  /** Interroge toutes les shards connectées ; une shard muette n'empêche pas de lire les autres */
+  async askAll<T = any>(event: string, args: any[] = [], timeout = 10000): Promise<T[]> {
+    return this.ask<T>(this.server, event, args, timeout);
+  }
+
+  /** Interroge la shard d'une guild, null si la guild lui est inconnue */
+  async askGuild<T = any>(guildId: string, event: string, args: any[] = [], timeout = 10000): Promise<T | null> {
+    const socket = this.getShardSocket(guildId);
+    if (!socket) throw new BotUnavailableException();
+
+    return this.first(await this.ask<T>(this.server.to(socket), event, args, timeout));
+  }
+
+  /** Interroge une shard au hasard, pour ce que toutes savent */
+  async askAny<T = any>(event: string, args: any[] = [], timeout = 10000): Promise<T | null> {
+    const sockets = this.shards.filter(Boolean);
+    if (!sockets.length) throw new BotUnavailableException();
+
+    const socket = sockets[Math.floor(Math.random() * sockets.length)];
+    return this.first(await this.ask<T>(this.server.to(socket), event, args, timeout));
+  }
+
+  private async ask<T>(target: any, event: string, args: any[], timeout: number): Promise<T[]> {
+    return target.timeout(timeout).emitWithAck(event, ...args).catch((error) => {
+      this.logger.warn(`${event} : ${error.message}`);
+      return error.responses ?? [];
+    });
+  }
+
+  private first<T>(responses: T[]): T | null {
+    if (!responses.length) throw new BotUnavailableException();
+    return responses.find((response) => response !== null) ?? null;
   }
 
   @SubscribeMessage('FETCH_CLIENT_VALUES')

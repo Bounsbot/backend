@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty } from 'class-validator';
+import { IsArray } from 'class-validator';
 import { Expose } from 'class-transformer';
 
 export class UsersIdListDto {
@@ -9,6 +9,7 @@ export class UsersIdListDto {
         required: true,
         example: "['266636247017979904']"
     })
+    @IsArray()
     @Expose()
     ids: Array<String>
 

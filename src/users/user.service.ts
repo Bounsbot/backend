@@ -25,19 +25,12 @@ export class UserService {
     user.achievement.topggVote = (user.achievement.topggVote + 1) || 1
     await user.save()
 
-    const sockets = Array.from(this.eventService.server.sockets.keys())
-    const socket = sockets[Math.floor(Math.random() * sockets.length)]
-
-    this.eventService.server.to(socket).emit('NEW_VOTE', { user: voteObject.user, totalVote: user.achievement.topggVote })
+    // le vote est enregistré même si le bot est arrêté, seule l'annonce est perdue
+    const socket = this.eventService.shards.find(Boolean)
+    if (socket) this.eventService.server.to(socket).emit('NEW_VOTE', { user: voteObject.user, totalVote: user.achievement.topggVote })
   }
 
-
-  async findUserInformations(guildId: String, usersIds: String[]) {
-    const shardSocket = this.eventService.getShardSocket(guildId as string);
-    const target = shardSocket ? this.eventService.server.to(shardSocket) : this.eventService.server;
-    let users = (await target.timeout(60000).emitWithAck('FETCH_GUILD_MEMBER', guildId, usersIds)).find((e) => e !== null)
-    if (!users) users = []
-
-    return users;
+  async findUserInformations(guildId: string, usersIds: String[]) {
+    return await this.eventService.askGuild(guildId, 'FETCH_GUILD_MEMBER', [guildId, usersIds.slice(0, 100)], 20000) ?? [];
   }
 }
