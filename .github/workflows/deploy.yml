@@ -8,43 +8,8 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
 
-    strategy:
-      matrix:
-        node-version: [18.x]
-
     steps:
-      - uses: actions/checkout@v2
-      - name: Build
-        shell: bash
-        run: |
-          yarn
-          yarn build
-          mkdir build
-          cp -rf dist build/
-          cp tsconfig* build/
-          cp package* build/
-          cp yarn* build/
-
-      - name: Create folder
-        uses: appleboy/ssh-action@master
-        with:
-          host: ${{ secrets.HOST }}
-          USERNAME: ${{ secrets.USERNAME }}
-          PORT: ${{ secrets.PORT }}
-          KEY: ${{ secrets.SSHKEY }}
-          script: cd /opt/bouns-bot && mkdir -p ./backend/
-
-      - name: Copy repository contents via scp
-        uses: appleboy/scp-action@master
-        env:
-          HOST: ${{ secrets.HOST }}
-          USERNAME: ${{ secrets.USERNAME }}
-          PORT: ${{ secrets.PORT }}
-          KEY: ${{ secrets.SSHKEY }}
-        with:
-          source: "./build"
-          target: "/opt/bouns-bot/backend"
-
+      # le serveur compile lui-même (backend_builder) : il lui faut les sources à jour
       - name: Deploy
         uses: appleboy/ssh-action@master
         with:
@@ -52,4 +17,7 @@ jobs:
           USERNAME: ${{ secrets.USERNAME }}
           PORT: ${{ secrets.PORT }}
           KEY: ${{ secrets.SSHKEY }}
-          script: cd /opt/bouns-bot/hosting && yarn upgrade-backend:prod
+          script: |
+            set -e
+            cd /opt/bouns-bot/backend && git stash && git pull && rm -f .build-complete
+            cd /opt/bouns-bot/hosting && git stash && yarn upgrade-backend:prod
