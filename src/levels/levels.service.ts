@@ -18,16 +18,14 @@ export class LevelsService {
         @Inject(CACHE_MANAGER) private cacheManager: Cache,
     ) { }
 
-    async findAll() {
-        return await this.globalLevel.find().exec();
-    }
-
     async findGlobalLevelWithPagination(page: number = 0, limit: number = 100) {
+        limit = Math.min(Math.max(limit, 1), 100)
+        page = Math.max(page, 0)
         let globalLevel = await this.cacheManager.get<GlobalLevel[]>('GLOBAL_LEVELS_' + page + '_' + limit)
 
         if (globalLevel) return globalLevel;
 
-        globalLevel = await this.globalLevel.find({ dataCollection: true }, { identifiant: -1, username: -1, xp: -1, nbMessage: -1, picture: -1 }).sort({ xp: -1 }).limit(limit).skip(100 * page).exec()
+        globalLevel = await this.globalLevel.find({ dataCollection: true }, { identifiant: -1, username: -1, xp: -1, nbMessage: -1, picture: -1 }).sort({ xp: -1 }).limit(limit).skip(limit * page).exec()
 
         this.cacheManager.set('GLOBAL_LEVELS_' + page + '_' + limit, globalLevel, 120 * 1000)
 
@@ -35,6 +33,8 @@ export class LevelsService {
     }
 
     async findGuildLevelWithPagination(guildId: string, page: number = 0, limit: number = 100) {
-        return await this.guildLevel.find({ idserveur: guildId }, { identifiant: -1, username: -1, xp: -1, nbMessage: -1, picture: -1 }).sort({ xp: -1 }).limit(limit).skip(100 * page).exec()
+        limit = Math.min(Math.max(limit, 1), 100)
+        page = Math.max(page, 0)
+        return await this.guildLevel.find({ idserveur: guildId }, { identifiant: -1, username: -1, xp: -1, nbMessage: -1, picture: -1 }).sort({ xp: -1 }).limit(limit).skip(limit * page).exec()
     }
 }

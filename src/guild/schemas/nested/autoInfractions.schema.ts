@@ -2,7 +2,7 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Expose } from 'class-transformer';
 import { Document } from 'mongoose';
 
-@Schema()
+@Schema({ _id: false })
 export class AutoInfractions extends Document {
     @Prop({ type: String, enum: ['WARN', 'TEMPMUTE', 'TEMPBAN', 'MUTE', 'BAN', 'TIMEOUT'], default: 'MUTE' })
     @Expose()

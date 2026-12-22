@@ -2,7 +2,7 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Expose } from 'class-transformer';
 import { Document } from 'mongoose';
 
-@Schema()
+@Schema({ _id: false })
 class RoleConfiguration extends Document {
     @Prop({ type: String, default: null })
     @Expose()
@@ -17,7 +17,7 @@ class RoleConfiguration extends Document {
     color: String;
 }
 
-@Schema()
+@Schema({ _id: false })
 export class gainRolesLevelsConfiguration extends Document {
     @Prop({ type: Number, default: false })
     @Expose()

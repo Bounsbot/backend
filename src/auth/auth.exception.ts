@@ -18,10 +18,10 @@ export class AuthGuildPermissionException extends HttpException {
         super(
             {
                 message: 'Insufficient permission to access this guild.',
-                status: HttpStatus.UNAUTHORIZED,
+                status: HttpStatus.FORBIDDEN,
                 id: 'error.auth.guild_permission',
             },
-            HttpStatus.UNAUTHORIZED,
+            HttpStatus.FORBIDDEN,
         );
     }
 }

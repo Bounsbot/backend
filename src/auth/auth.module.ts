@@ -6,13 +6,15 @@ import { AuthSchema } from './schema/auth.schema';
 import { AuthService } from './services/auth.service';
 import { EventModule } from 'src/event/event.module';
 import { JwtModule } from '@nestjs/jwt';
+import { GuildConfigurationSchema } from 'src/guild/schemas/guildConfiguration.schema';
 import { AuthMiddleware } from './auth.middlewars';
 
 @Module({
   imports: [
     MongooseModule.forFeature([
       { name: 'User', schema: UserSchema },
-      { name: 'Auth', schema: AuthSchema }
+      { name: 'Auth', schema: AuthSchema },
+      { name: 'GuildConfiguration', schema: GuildConfigurationSchema }
     ]),
     EventModule,
     JwtModule.register({

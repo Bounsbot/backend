@@ -80,11 +80,8 @@ export class InfractionsService {
 
         const modId = stats.map((e) => e._id).filter((e, i, a) => a.indexOf(e) === i);
 
-        const socketKey = Array.from(this.eventService.server.sockets.keys())
-
-        let moderatorInfo = (await this.eventService.server.to(socketKey[Math.floor(Math.random() * socketKey.length)]).timeout(10000).emitWithAck('FETCH_USERS', modId)).find((e) => e !== null)
-
-        if (!moderatorInfo) moderatorInfo = []
+        // bot injoignable : les chiffres sans les noms
+        const moderatorInfo = await this.eventService.askAny<any[]>('FETCH_USERS', [modId]).catch(() => null) ?? []
 
         const moderatorStats = stats.map((e) => {
             const moderator = moderatorInfo.find((m) => m.id === e._id);
@@ -98,7 +95,8 @@ export class InfractionsService {
     }
 
     async findInfractionsWithPagination(page: number, limit: number, guildId: String) {
-        const infractions = await this.infractions.find({ guildId }).sort({ createdAt: -1 }).skip(page * limit).limit(limit).lean()
+        limit = Math.min(Math.max(limit, 1), 100)
+        const infractions = await this.infractions.find({ guildId }).sort({ createdAt: -1 }).skip(Math.max(page, 0) * limit).limit(limit).lean()
 
         return infractions;
     }

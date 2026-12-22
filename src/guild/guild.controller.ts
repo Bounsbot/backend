@@ -1,12 +1,12 @@
 import { Body, Controller, Get, Inject, Logger, Param, Patch, Post, Req } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { EventGateway } from '../event/event.gateway';
+import { BotUnavailableException } from '../event/event.exception';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import type { Cache } from 'cache-manager';
-import { GuildHasDto } from './dto/guild-has.dto';
 import { SendMessageDto } from './dto/send-message.dto';
 import { GuildService } from './guild.service';
-import { CantSendMessageException, GuildConfigurationDoesntException, GuildConfigurationException } from './guild.exception';
+import { CantSendMessageException } from './guild.exception';
 import { BounsbotRequest } from 'src/@types/BounsbotReq';
 import { BestGuildDto } from './dto/best-guild.dto';
 
@@ -33,8 +33,11 @@ export class GuildController {
       let bestGuildObject: BestGuildDto = await this.cacheManager.get('BEST_GUILD');
       if (bestGuildObject) return bestGuildObject;
 
-      const [bestGuild, totalGuild] = await Promise.all([this.eventService.server.timeout(20000).emitWithAck('BEST_GUILD'), this.eventService.server.timeout(20000).emitWithAck('FETCH_CLIENT_VALUES', "client.guilds.cache.size")])
-      let guilds = bestGuild.flat().sort((a, b) => b.memberCount - a.memberCount).slice(0, 10)
+      const [bestGuild, totalGuild] = await Promise.all([
+        this.eventService.askAll('BEST_GUILD'),
+        this.eventService.askAll('FETCH_CLIENT_VALUES', ['client.guilds.cache.size']),
+      ]);
+      const guilds = bestGuild.flat().sort((a, b) => b.memberCount - a.memberCount).slice(0, 10)
 
       bestGuildObject = { guilds, totalGuild: totalGuild.reduce((a, b) => a + b, 0) }
       if (bestGuildObject?.guilds?.length > 0 && bestGuildObject?.totalGuild) {
@@ -48,23 +51,6 @@ export class GuildController {
     }
   }
 
-  @Post('/has')
-  @ApiOperation({ summary: 'return array guild where bot is' })
-  @ApiResponse({
-    status: 200,
-    description: 'Returns only guild where bot is'
-  })
-  async hasGuild(@Body() guildHas: GuildHasDto) {
-    try {
-      const shardsResponse = await this.eventService.server.timeout(20000).emitWithAck('GUILD_HAS', guildHas);
-
-      return shardsResponse.flat()
-    } catch (e) {
-      this.logger.error(e)
-      return [];
-    }
-  }
-
   @Post('/send')
   @ApiOperation({ summary: 'Send message to a specific guildChannel' })
   @ApiResponse({
@@ -72,21 +58,12 @@ export class GuildController {
     description: 'Send message to a specific guildChannel'
   })
   async sendMessage(@Req() request: BounsbotRequest, @Body() message: SendMessageDto) {
-    message.guildId = `${request.headers.guildid}`
+    const guildId = `${request.headers.guildid}`
+    const response = await this.eventService.askGuild(guildId, 'SEND_MESSAGE', [{ ...message, guildId }], 20000);
 
-    try {
-      const shardsResponse = await this.eventService.server.timeout(20000).emitWithAck('SEND_MESSAGE', message);
+    if (!response?.success) throw new CantSendMessageException()
 
-      const response = shardsResponse.find((e) => e !== null);
-
-      if (!response) throw new CantSendMessageException()
-
-      return response
-
-    } catch (e) {
-      this.logger.error(e)
-      throw new CantSendMessageException()
-    }
+    return response
   }
 
   @Get('/configuration/:guildId')
@@ -96,21 +73,7 @@ export class GuildController {
     description: 'Return the configuration'
   })
   async configuration(@Req() request: BounsbotRequest) {
-    try {
-      let guildConfiguration = await this.cacheManager.get(`guild-config:${request.headers.guildid}`);
-      if (guildConfiguration) return guildConfiguration;
-
-      guildConfiguration = await this.guildService.getConfig(`${request.headers.guildid}`)
-
-      if (!guildConfiguration) return new GuildConfigurationDoesntException()
-      this.cacheManager.set(`guild-config:${request.headers.guildid}`, guildConfiguration, 1800 * 1000);
-
-      return guildConfiguration
-    }
-    catch (e) {
-      this.logger.error(e)
-      return new GuildConfigurationException()
-    }
+    return await this.guildService.getConfig(`${request.headers.guildid}`)
   }
 
   @Patch('/configuration/:guildId')
@@ -129,21 +92,20 @@ export class GuildController {
     status: 200,
     description: 'Returns the guild channel'
   })
-  async getGuildElement(@Param("guildId") guildId: String, @Param('type') type: String) {
+  async getGuildElement(@Req() request: BounsbotRequest, @Param('type') type: string) {
+    const guildId = `${request.headers.guildid}`
+    const key = `GUILD_INFO_${guildId}_${type}`
+
     try {
-      const shardSocket = this.eventService.getShardSocket(guildId as string);
-      const target = shardSocket ? this.eventService.server.to(shardSocket) : this.eventService.server;
-      const shardsResponse = await target.timeout(20000).emitWithAck('GUILD_INFO', { guildId, type })
-
-      let elements = shardsResponse.find((e) => e !== null);
-      if (!elements) return null
-
-      return elements
-    } catch (e) {
-      this.logger.error(e)
-      return [];
+      const info = await this.eventService.askGuild(guildId, 'GUILD_INFO', [{ guildId, type }])
+      if (info?.error) throw new BotUnavailableException()
+      if (info) await this.cacheManager.set(key, info, 7 * 24 * 3600 * 1000)
+      return info
+    }
+    catch (error) {
+      if (!(error instanceof BotUnavailableException)) throw error
+      // bot en panne : derniers salons et rôles connus
+      return { channels: [], roles: [], ...(await this.cacheManager.get<object>(key)), offline: true }
     }
   }
 }
-
-

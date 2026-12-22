@@ -38,9 +38,8 @@ export class UserController {
     status: 200,
     description: 'Returns list of users',
   })
-  async getUsersInformations(@Body() userId: UsersIdListDto): Promise<UserDto[]> {
-    console.log("userId", userId)
-    return await this.userService.findUserInformations(userId.guildId, userId.ids)
+  async getUsersInformations(@Req() req: any, @Body() userId: UsersIdListDto): Promise<UserDto[]> {
+    return await this.userService.findUserInformations(`${req.headers.guildid}`, userId.ids)
   }
 }
 
