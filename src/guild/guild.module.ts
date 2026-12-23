@@ -1,3 +1,4 @@
+import { SESSION_SECONDS } from 'src/auth/utils/session';
 import { MiddlewareConsumer, Module, NestModule, RequestMethod } from '@nestjs/common';
 import { GuildController } from './guild.controller';
 import { EventModule } from '../event/event.module';
@@ -21,7 +22,7 @@ import { JwtModule } from '@nestjs/jwt';
     ]),
     JwtModule.register({
       secret: process.env.SECRET_JWT,
-      signOptions: { expiresIn: '600000s' },
+      signOptions: { expiresIn: SESSION_SECONDS },
     }),
   ],
   controllers: [ContentController, GuildController],

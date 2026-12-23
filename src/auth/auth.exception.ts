@@ -1,4 +1,4 @@
-import { HttpException, HttpStatus } from '@nestjs/common';
+import { HttpException, HttpStatus, ServiceUnavailableException } from '@nestjs/common';
 
 export class AuthUnauthorizedException extends HttpException {
     constructor() {
@@ -38,6 +38,9 @@ export class GuildIdMissingException extends HttpException {
         );
     }
 }
+
+/** 401 : session à refaire. Le reste (limite, panne) est passager : ne pas déconnecter la personne */
+export const discordError = (status: number) => status == 401 ? new invalidTokenException() : new ServiceUnavailableException(`Discord : ${status}`);
 
 export class invalidTokenException extends HttpException {
     constructor() {

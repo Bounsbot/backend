@@ -1,5 +1,5 @@
 import type { Cache } from 'cache-manager';
-import { invalidTokenException } from '../auth.exception';
+import { discordError } from '../auth.exception';
 
 const ADMINISTRATOR = 8n;
 
@@ -12,8 +12,7 @@ export const adminGuilds = async (token: string, userId: string, cache: Cache): 
     if (known) return known;
 
     const response = await fetch('https://discord.com/api/v10/users/@me/guilds', { headers: { authorization: token } });
-    if (response.status == 401) throw new invalidTokenException();
-    if (!response.ok) throw new Error(`Discord guilds: ${response.status}`);
+    if (!response.ok) throw discordError(response.status);
 
     const guilds: DiscordGuild[] = (await response.json()).filter(guild => guild.owner || (BigInt(guild.permissions) & ADMINISTRATOR));
     await cache.set(key, guilds, 60 * 1000);
