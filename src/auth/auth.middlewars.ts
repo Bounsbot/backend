@@ -8,11 +8,12 @@ import { BotUnavailableException } from 'src/event/event.exception';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import type { Cache } from 'cache-manager';
 import { adminGuilds } from './utils/guilds';
+import { isLoggedOut } from './utils/session';
 
 /** Lit la session signée, lève une erreur si elle est absente, fausse ou expirée */
-const readSession = (req: BounsbotRequest, jwtService: JwtService) => {
+const readSession = async (req: BounsbotRequest, jwtService: JwtService, cache: Cache) => {
     const { access_token, token_type, userId } = jwtService.verify(req.headers.authorization.split(" ")[1]);
-    if (!userId) throw new AuthUnauthorizedException();
+    if (!userId || await isLoggedOut(access_token, cache)) throw new AuthUnauthorizedException();
 
     req.discordToken = `${token_type} ${access_token}`;
     req.userId = userId;
@@ -30,7 +31,7 @@ export class AuthGuildAccessMiddleware implements NestMiddleware {
 
     async use(req: BounsbotRequest, res: Response, next: NextFunction) {
         try {
-            readSession(req, this.jwtService);
+            await readSession(req, this.jwtService, this.cacheManager);
         }
         catch {
             throw new AuthUnauthorizedException();
@@ -56,11 +57,12 @@ export class AuthGuildAccessMiddleware implements NestMiddleware {
 export class AuthMiddleware implements NestMiddleware {
     constructor(
         private jwtService: JwtService,
+        @Inject(CACHE_MANAGER) private cacheManager: Cache,
     ) { }
 
     async use(req: BounsbotRequest, res: Response, next: NextFunction) {
         try {
-            readSession(req, this.jwtService);
+            await readSession(req, this.jwtService, this.cacheManager);
         }
         catch {
             throw new AuthUnauthorizedException();

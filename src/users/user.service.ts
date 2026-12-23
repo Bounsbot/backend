@@ -31,6 +31,6 @@ export class UserService {
   }
 
   async findUserInformations(guildId: string, usersIds: String[]) {
-    return await this.eventService.askGuild(guildId, 'FETCH_GUILD_MEMBER', [guildId, usersIds.slice(0, 100)], 20000) ?? [];
+    return await this.eventService.askGuild(guildId, 'FETCH_GUILD_MEMBER', [guildId, usersIds.filter(id => /^\d{17,20}$/.test(`${id}`)).slice(0, 100)], 20000) ?? [];
   }
 }

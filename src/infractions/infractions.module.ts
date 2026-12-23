@@ -1,3 +1,4 @@
+import { SESSION_SECONDS } from 'src/auth/utils/session';
 import { MiddlewareConsumer, Module } from '@nestjs/common';
 import { InfractionsController } from './infractions.controller';
 import { EventModule } from '../event/event.module';
@@ -15,7 +16,7 @@ import { JwtModule } from '@nestjs/jwt';
     ]),
     JwtModule.register({
       secret: process.env.SECRET_JWT,
-      signOptions: { expiresIn: '600000s' },
+      signOptions: { expiresIn: SESSION_SECONDS },
     }),
   ],
   controllers: [InfractionsController],

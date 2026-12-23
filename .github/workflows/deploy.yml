@@ -15,6 +15,7 @@ jobs:
           node-version: 24
       - run: yarn install --frozen-lockfile
       - run: yarn build
+      - run: yarn test
 
   deploy:
     needs: check

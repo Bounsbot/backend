@@ -24,8 +24,8 @@ export class UserController {
     description: 'Add vote to user'
   })
   async vote(@Body() voteObject: VoteDto, @Req() req: any) {
-    this.logger.log(`Vote received from ${req.headers['x-forwarded-for'] || req.connection.remoteAddress} with ${JSON.stringify(voteObject)}`)
     if (!process.env.TOPGG_CREDENTIAL || req.headers.authorization !== process.env.TOPGG_CREDENTIAL) throw new VoteCredentialDoesntMatchException();
+    this.logger.log(`Vote received : ${JSON.stringify(voteObject)}`)
     if (voteObject.type != "upvote") throw new VoteObjectException();
 
     await this.userService.updateTopGGVote(voteObject)
