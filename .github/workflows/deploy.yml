@@ -5,7 +5,19 @@ on:
     types: [published]
 
 jobs:
+  # le code doit compiler ici avant de toucher au serveur
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: yarn install --frozen-lockfile
+      - run: yarn build
+
   deploy:
+    needs: check
     runs-on: ubuntu-latest
 
     steps:
