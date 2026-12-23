@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AppController } from './app.controller';
 import { CacheModule } from '@nestjs/cache-manager';
-import { createKeyv } from '@keyv/redis';
+import { redisStore } from './utils/redis';
 import { HealthModule } from './health/health.module';
 import { ScheduleModule } from '@nestjs/schedule';
 import { EventModule } from './event/event.module';
@@ -19,9 +19,7 @@ import { InfractionsModule } from './infractions/infractions.module';
     CacheModule.registerAsync({
       isGlobal: true,
       useFactory: async () => ({
-        stores: [
-          createKeyv(`redis://:${encodeURIComponent(process.env.REDIS_PASSWORD)}@redis:${process.env.REDIS_PORT}`),
-        ],
+        stores: [redisStore()],
       }),
     }),
     MongooseModule.forRoot(process.env.MONGO_URI),
