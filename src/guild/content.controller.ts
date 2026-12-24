@@ -36,7 +36,9 @@ export class ContentController {
     const guildId = guildOf(request);
     if (await this.recurrents.countDocuments({ guildId }) >= MAX_RECURRENTS) throw new BadRequestException(`${MAX_RECURRENTS} max`);
 
-    return this.recurrents.create({ ...message, guildId });
+    if (message.date && new Date(message.date) <= new Date()) throw new BadRequestException('date');
+
+    return this.recurrents.create({ ...message, ...(message.date && { days: [] }), guildId });
   }
 
   @Patch('/recurrents/:id')
