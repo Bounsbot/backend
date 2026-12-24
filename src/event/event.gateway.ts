@@ -77,6 +77,23 @@ export class EventGateway
     return this.ask<T>(this.server, event, args, timeout);
   }
 
+  private shardsState: { at: number; value: Promise<any[]> } | null = null;
+
+  /** État de chaque shard, status -1 pour une shard muette ; une seule question au bot toutes les 20 secondes */
+  shardsInfo(now = Date.now()): Promise<any[]> {
+    if (this.shardsState && now - this.shardsState.at < 20_000) return this.shardsState.value;
+
+    const value = this.askAll('SHARDS_INFO', [], 5000).then((answers) => {
+      const shards = Array.from({ length: this.shardsCount }, (e, i) => ({ cluster_id: i, status: -1 }));
+      for (const shard of answers) shards[shard.cluster_id] = shard;
+      // bot éteint : on redemande tout de suite, pour voir son retour sans attendre
+      if (shards.every(({ status }) => status === -1)) this.shardsState = null;
+      return shards;
+    });
+    this.shardsState = { at: now, value };
+    return value;
+  }
+
   /** Interroge la shard d'une guild, null si la guild lui est inconnue */
   async askGuild<T = any>(guildId: string, event: string, args: any[] = [], timeout = 10000): Promise<T | null> {
     const socket = this.getShardSocket(guildId);

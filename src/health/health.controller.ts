@@ -26,8 +26,9 @@ export class HealthController {
   check() {
     return this.health.check([
       () => this.mongoose.pingCheck('mongo'),
-      () => {
-        const connected = this.eventService.shards.filter(Boolean).length;
+      async () => {
+        // le programme peut être allumé et relié au site sans que Discord lui réponde
+        const connected = (await this.eventService.shardsInfo()).filter(({ status }) => status === 0).length;
         return { bot: { status: connected == this.eventService.shardsCount ? 'up' : 'down', shards: `${connected}/${this.eventService.shardsCount}` } };
       },
     ]);
