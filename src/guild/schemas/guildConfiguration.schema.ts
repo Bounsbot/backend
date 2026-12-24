@@ -63,6 +63,12 @@ export class GuildConfiguration {
   @Prop({ type: Array, default: [] })
   camAccessRole: Array<String>;
 
+  @Prop({ type: [String], default: [] })
+  camChannels: string[];
+
+  @Prop({ type: Boolean, default: false })
+  camStream: Boolean;
+
   @Prop({ type: Boolean, default: false })
   bitrateUpdate: Boolean;
 
