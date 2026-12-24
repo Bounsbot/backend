@@ -15,12 +15,6 @@ export type Oauth2 = {
 };
 
 
-export type OAuth2Details = {
-  discordId: string;
-  accessToken: string;
-  refreshToken: string;
-};
-
 export type AccessTokenResponse = {
   access_token: string;
   token_type: string;

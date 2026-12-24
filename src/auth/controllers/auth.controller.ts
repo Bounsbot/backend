@@ -10,6 +10,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { GuildConfiguration, GuildConfigurationDocument } from 'src/guild/schemas/guildConfiguration.schema';
 import { adminGuilds } from '../utils/guilds';
+import { logOut } from '../utils/session';
 
 @Controller('auth')
 export class AuthController {
@@ -58,12 +59,6 @@ export class AuthController {
 
       const userResult = await this.authService.getUser(`${tokenResponseData?.token_type} ${tokenResponseData?.access_token}`)
 
-      await this.authService.validateOAuth2({
-        discordId: userResult.id,
-        accessToken: tokenResponseData.access_token,
-        refreshToken: tokenResponseData.refresh_token,
-      });
-
       return {
         success: true,
         message: "Logged in",
@@ -72,7 +67,6 @@ export class AuthController {
           token: this.jwtService.sign({
             token_type: tokenResponseData?.token_type,
             access_token: tokenResponseData?.access_token,
-            refresh_token: tokenResponseData?.refresh_token,
             userId: userResult.id,
           }),
           user: userResult
@@ -91,14 +85,16 @@ export class AuthController {
   }
 
   @Post('logout')
-  logout(@Req() request: BounsbotRequest) {
-
+  async logout(@Req() request: BounsbotRequest) {
+    let token: string;
     try {
-      const { access_token } = this.jwtService.verify(request.headers.authorization.split(" ")[1]);
-      return this.authService.removeToken(access_token);
+      token = this.jwtService.verify(request.headers.authorization.split(" ")[1]).access_token;
     }
     catch {
       throw new AuthUnauthorizedException();
     }
+
+    await logOut(token, this.cacheManager);
+    return this.authService.removeToken(token);
   }
 }
