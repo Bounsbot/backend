@@ -1,15 +1,12 @@
-import { Controller, Get, Inject, Param } from '@nestjs/common';
+import { Controller, Get, Param } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { EventGateway } from '../event/event.gateway';
-import { CACHE_MANAGER } from '@nestjs/cache-manager';
-import type { Cache } from 'cache-manager';
 
 @Controller('shards')
 @ApiTags('shards')
 export class ShardsController {
   constructor(
     private readonly eventService: EventGateway,
-    @Inject(CACHE_MANAGER) private cacheManager: Cache,
   ) { }
 
   @Get()
@@ -19,20 +16,7 @@ export class ShardsController {
     description: 'Returns the shards information',
   })
   async getShardsInformation() {
-    let shardsInfo: Array<any> = await this.cacheManager.get('SHARDS_INFO');
-    if (shardsInfo) return shardsInfo;
-
-    shardsInfo = Array.from({ length: this.eventService.shardsCount }, (e, i) => ({ cluster_id: i, status: -1 }));
-
-    for (const shard of await this.eventService.askAll('SHARDS_INFO', [], 5000)) {
-      shardsInfo[shard.cluster_id] = shard;
-    }
-
-    if (!shardsInfo.every(e => e.status === -1)) {
-      this.cacheManager.set('SHARDS_INFO', shardsInfo, 20 * 1000);
-    }
-
-    return shardsInfo;
+    return this.eventService.shardsInfo();
   }
 
   @Get("/search/:id")
