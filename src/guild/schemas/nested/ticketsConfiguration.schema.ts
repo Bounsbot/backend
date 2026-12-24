@@ -23,6 +23,20 @@ export class TicketsConfiguration {
     @Prop({ type: Boolean, default: false })
     requestBeforeOpen: boolean;
 
+    // minutes, 0 = désactivé
+    @Prop({ type: Number, default: 0, min: 0, max: 86400 })
+    remindAfter: number;
+
+    @Prop({ type: Number, default: 0, min: 0, max: 86400 })
+    closeEmpty: number;
+
+    @Prop({ type: Number, default: 0, min: 0, max: 86400 })
+    closeSilent: number;
+
+    // date du réglage : l'attente ne compte pas avant
+    @Prop({ type: Number, default: 0 })
+    followSince: number;
+
     @Prop({ type: String, default: null })
     category: string;
 }
