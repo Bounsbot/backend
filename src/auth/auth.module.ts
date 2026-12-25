@@ -1,5 +1,6 @@
 import { SESSION_SECONDS } from 'src/auth/utils/session';
 import { MiddlewareConsumer, Module, RequestMethod } from '@nestjs/common';
+import { AccountController } from './controllers/account.controller';
 import { AuthController } from './controllers/auth.controller';
 import { MongooseModule } from '@nestjs/mongoose';
 import { UserSchema } from 'src/users/schemas/user.schema';
@@ -21,7 +22,7 @@ import { AuthMiddleware } from './auth.middlewars';
       signOptions: { expiresIn: SESSION_SECONDS },
     }),
   ],
-  controllers: [AuthController],
+  controllers: [AuthController, AccountController],
   providers: [
     AuthService,
   ],
@@ -35,6 +36,6 @@ export class AuthModule {
         { path: 'auth/status', method: RequestMethod.ALL },
         { path: 'auth/logout', method: RequestMethod.ALL },
       )
-      .forRoutes('auth');
+      .forRoutes('auth', 'account');
   }
 }
