@@ -40,15 +40,34 @@ export class AuthGuildAccessMiddleware implements NestMiddleware {
         const guildId = req.headers.guildid as string;
         if (!/^\d{17,20}$/.test(guildId)) throw new GuildIdMissingException();
 
-        const allowed = await this.eventService.askGuild<boolean>(guildId, 'HAS_GUILD_PERM', [{ guildId, userId: req.userId, permissions: 'Administrator' }])
+        const allowed = await this.isAdmin(req, guildId);
+        if (!allowed) throw new AuthGuildPermissionException();
+
+        next();
+    }
+
+    private known = new Map<string, { at: number, answer: Promise<boolean> }>();
+
+    /** Ouvrir une page fait plusieurs lectures d'un coup : une seule question pendant 20 secondes. Un changement redemande toujours */
+    private isAdmin(req: BounsbotRequest, guildId: string): Promise<boolean> {
+        const key = `${guildId}:${req.userId}`, last = this.known.get(key), now = Date.now();
+        if (req.method == 'GET' && last && now - last.at < 20_000) return last.answer;
+
+        const answer = this.askAdmin(req, guildId);
+        if (this.known.size > 1000) this.known.clear();
+        this.known.set(key, { at: now, answer });
+        // ni refus ni panne en mémoire
+        answer.then(allowed => allowed || this.known.delete(key), () => this.known.delete(key));
+        return answer;
+    }
+
+    private askAdmin(req: BounsbotRequest, guildId: string): Promise<boolean> {
+        return this.eventService.askGuild<boolean>(guildId, 'HAS_GUILD_PERM', [{ guildId, userId: req.userId, permissions: 'Administrator' }])
             .catch(async (error) => {
                 if (!(error instanceof BotUnavailableException)) throw error;
                 // bot en panne : Discord dit lui-même si la personne est admin
                 return (await adminGuilds(req.discordToken, req.userId, this.cacheManager)).some(guild => guild.id == guildId);
             });
-        if (!allowed) throw new AuthGuildPermissionException();
-
-        next();
     }
 }
 

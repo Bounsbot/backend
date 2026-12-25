@@ -5,7 +5,6 @@ import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import type { Cache } from 'cache-manager';
 import { Infractions } from './schemas/Infractions.schema';
 import { InfractionsService } from './infractions.service';
-import { GuildService } from '../guild/guild.service';
 import { InfractionStatsDto } from './dto/infraction-stats.dto';
 import { BounsbotRequest } from 'src/@types/BounsbotReq';
 import { ModeratorStatsDto } from './dto/moderator-stats.dto';
@@ -43,7 +42,7 @@ export class InfractionsController {
     status: 200,
     description: 'Returns list of infractions',
   })
-  async getInfractions(@Query('page', new DefaultValuePipe(0), ParseIntPipe) page: number, @Query("limit", new DefaultValuePipe(100), ParseIntPipe) limit: number, @Req() request: BounsbotRequest): Promise<Infractions[]> {
-    return await this.infractionsService.findInfractionsWithPagination(page, limit, `${request.headers.guildid}`)
+  async getInfractions(@Query('page', new DefaultValuePipe(0), ParseIntPipe) page: number, @Query("limit", new DefaultValuePipe(100), ParseIntPipe) limit: number, @Query() filters: Record<string, string>, @Req() request: BounsbotRequest): Promise<Infractions[]> {
+    return await this.infractionsService.findInfractionsWithPagination(page, limit, `${request.headers.guildid}`, filters)
   }
 }

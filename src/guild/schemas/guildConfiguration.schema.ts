@@ -9,7 +9,14 @@ import { PalierConfiguration } from './nested/PalierConfiguration.schema';
 import { gainRolesLevelsConfiguration } from './nested/gainRolesLevels.schema';
 import { LogsConfiguration } from './nested/logsConfiguration.schema';
 import { AutoInfractions } from './nested/autoInfractions.schema';
+import { BirthdayConfiguration, GamingConfiguration, SuggestionsConfiguration, VerificationConfiguration } from './nested/community.schema';
 import { TicketsConfiguration } from './nested/ticketsConfiguration.schema';
+
+/** Réglages qui changent avec un message ou un salon sur Discord : seul le bot les écrit, par `POST /guilds/bot/:action` */
+export const BOT_ONLY = ['counterChannel', 'boostChannel', 'boostMessage', 'statChannels', 'tagRole', 'gaming.channel', 'gaming.message', 'verification.channel', 'verification.message'];
+
+/** Réglages qui font donner des rôles par le bot */
+export const GIVES_ROLES = ['welcomeRole', 'gainRolesLevels', 'counterRole', 'discordStreak', 'birthday', 'gaming', 'verification'];
 
 const ChannelRule = new mongoose.Schema({ type: { type: String, enum: ['MEDIA', 'EMOTE', 'SLASHCOMMAND', 'MEDIA_LINK', 'POLL'] } }, { _id: false });
 
@@ -142,10 +149,40 @@ export class GuildConfiguration {
   prefix: String
 
   @Prop({ type: String, default: null })
-  counterChannel: { type: String, default: null }
+  counterChannel: String
 
   @Prop({ type: Boolean, default: false })
   counterAcceptDuplication: Boolean
+
+  @Prop({ type: Boolean, default: false })
+  counterAcceptMessage: Boolean
+
+  @Prop({ type: Boolean, default: false })
+  counterSendLeaderboard: Boolean
+
+  @Prop({ type: String, default: null })
+  boostChannel: String
+
+  @Prop({ type: Array, default: [] })
+  statChannels: Array<Object>
+
+  @Prop({ type: String, default: null })
+  tagRole: String
+
+  @Prop({ type: BirthdayConfiguration, default: {} })
+  birthday: BirthdayConfiguration
+
+  @Prop({ type: SuggestionsConfiguration, default: {} })
+  suggestions: SuggestionsConfiguration
+
+  @Prop({ type: GamingConfiguration, default: {} })
+  gaming: GamingConfiguration
+
+  @Prop({ type: VerificationConfiguration, default: {} })
+  verification: VerificationConfiguration
+
+  @Prop({ type: String, default: null })
+  appealChannel: String
 
   @Prop({ type: PalierConfiguration })
   counterRole: PalierConfiguration

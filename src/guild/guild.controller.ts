@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Inject, Logger, Param, Patch, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Logger, Param, Patch, Post, Req } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { EventGateway } from '../event/event.gateway';
 import { BotUnavailableException } from '../event/event.exception';
@@ -83,7 +83,28 @@ export class GuildController {
     description: 'Update the configuration'
   })
   async updateConfiguration(@Req() request: BounsbotRequest, @Body() configuration: any) {
-    return await this.guildService.updateConfiguration(`${request.headers.guildid}`, configuration)
+    return await this.guildService.updateConfiguration(`${request.headers.guildid}`, configuration, request.userId)
+  }
+
+  @Get('/journal')
+  @ApiOperation({ summary: 'Last changes made on the dashboard' })
+  async readJournal(@Req() request: BounsbotRequest) {
+    return this.guildService.readJournal(`${request.headers.guildid}`)
+  }
+
+  @Post('/bot/:action')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Ask the bot to read or do something in the guild (src/utils/dashboard.js in the bot)' })
+  async askBot(@Req() request: BounsbotRequest, @Param('action') action: string, @Body() data: any) {
+    const guildId = `${request.headers.guildid}`
+    const result = await this.guildService.askBot(guildId, request.userId, action, data)
+
+    // les lectures ne sont pas notées
+    if (!/^(read|search|refused|overview)/.test(action)) {
+      const detail = ['panel', 'act', 'type', 'key', 'name', 'status', 'id'].map(key => data?.[key]).filter(value => typeof value == 'string')
+      this.guildService.note(guildId, request.userId, action, detail)
+    }
+    return { result }
   }
 
   @Get("/:guildId/:type")
