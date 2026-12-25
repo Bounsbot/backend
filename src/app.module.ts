@@ -12,6 +12,7 @@ import { LevelsModule } from './levels/levels.module';
 import { GuildModule } from './guild/guild.module';
 import { AuthModule } from './auth/auth.module';
 import { UserModule } from './users/user.module';
+import { DemoModule } from './demo/demo.module';
 import { InfractionsModule } from './infractions/infractions.module';
 
 @Module({
@@ -32,7 +33,8 @@ import { InfractionsModule } from './infractions/infractions.module';
     EventModule,
     AuthModule,
     UserModule,
-    InfractionsModule
+    InfractionsModule,
+    DemoModule
   ],
   controllers: [AppController],
 })
