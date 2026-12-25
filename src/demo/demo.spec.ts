@@ -2,11 +2,12 @@ import { DemoGateway, cleanAvatar, cleanName } from './demo.gateway';
 
 const setup = () => {
   const gateway = new DemoGateway();
-  gateway.server = { emit: jest.fn() } as any;
+  const sockets = new Map();
+  gateway.server = { emit: jest.fn(), sockets } as any;
   let count = 0;
   const connect = (name = 'Léa', ip?: string) => {
-    const relay = jest.fn();
-    const socket: any = { id: `s${++count}`, handshake: { headers: ip ? { 'cf-connecting-ip': ip } : {}, auth: { name } }, emit: jest.fn(), disconnect: jest.fn(), join: jest.fn(), leave: jest.fn(), relay, broadcast: { emit: jest.fn() }, to: () => ({ volatile: { emit: relay } }) };
+    const socket: any = { id: `s${++count}`, handshake: { headers: ip ? { 'cf-connecting-ip': ip } : {}, auth: { name } }, emit: jest.fn(), disconnect: jest.fn(), conn: { writeBuffer: [] }, broadcast: { emit: jest.fn() } };
+    sockets.set(socket.id, socket);
     gateway.handleConnection(socket);
     return socket;
   };
@@ -37,18 +38,25 @@ test('chat : lien refusé, 5 messages par 10 secondes, 30 messages gardés', () 
 });
 
 test('vocal : 8 places, et seule une personne présente au micro ouvert est relayée', () => {
-  const { gateway, connect } = setup(), socket = connect(), packet = Buffer.alloc(640);
+  const { gateway, connect } = setup(), socket = connect(), other = connect(), away = connect(), packet = Buffer.alloc(640);
+  const heard = (listener: any) => listener.emit.mock.calls.filter(([event]) => event === 'audio').length;
+  gateway.voice(other, { joined: true });
   gateway.audio(socket, packet);
   gateway.voice(socket, { joined: true, muted: true });
   gateway.audio(socket, packet);
-  expect(socket.relay).not.toHaveBeenCalled();
+  expect(heard(other)).toBe(0);
   gateway.voice(socket, { joined: true, muted: false });
   for (const bad of ['son', Buffer.alloc(5000), null]) gateway.audio(socket, bad);
-  expect(socket.relay).not.toHaveBeenCalled();
+  expect(heard(other)).toBe(0);
   for (let i = 0; i < 100; i++) gateway.audio(socket, packet);
-  expect(socket.relay).toHaveBeenCalledTimes(60);
+  expect([socket, other, away].map(heard)).toEqual([0, 60, 0]);
+  // une connexion trop lente saute des paquets au lieu de prendre du retard
+  jest.advanceTimersByTime(3000);
+  other.conn.writeBuffer = Array(12);
+  gateway.audio(socket, packet);
+  expect(heard(other)).toBe(60);
 
-  for (let i = 0; i < 7; i++) expect(gateway.voice(connect(), { joined: true })).toEqual({ ok: true });
+  for (let i = 0; i < 6; i++) expect(gateway.voice(connect(), { joined: true })).toEqual({ ok: true });
   const last = connect();
   expect(gateway.voice(last, { joined: true })).toEqual({ error: 'VOICE_FULL' });
   gateway.handleDisconnect(socket);
