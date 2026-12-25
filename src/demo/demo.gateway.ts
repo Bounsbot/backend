@@ -5,6 +5,8 @@ const MAX_ONLINE = 200, MAX_PER_IP = 6, MAX_VOICE = 8;
 const HISTORY = 30, HISTORY_TIME = 3_600_000;
 /** Un paquet de voix : 40 ms à 16 kHz, un octet par échantillon */
 const PACKET = 640;
+/** Paquets en attente pour une personne avant d'en sauter : une demi-seconde */
+const MAX_WAITING = 12;
 const LINK = /https?:|www\.|discord\.gg|\b[\w-]+\.(com|net|org|fr|gg|io|ru|xyz|me|tv|link)\b/i;
 const AVATAR = /^https:\/\/cdn\.discordapp\.com\/avatars\/\d{17,20}\/(a_)?[0-9a-f]{32}\.webp$/;
 
@@ -18,6 +20,9 @@ export const cleanName = (value: unknown) => {
   return !name || LINK.test(name) || /b[o0]unsb[o0]t/i.test(name.replace(/[^\p{L}\p{N}]/gu, '')) ? null : name;
 };
 export const cleanAvatar = (value: unknown) => typeof value === 'string' && (/^[0-5]$/.test(value) || AVATAR.test(value)) ? value : '0';
+
+/** Paquets pas encore partis vers cette personne ; engine.io ne donne pas ce nombre autrement */
+const waiting = (socket: Socket): number => (socket.conn as any).writeBuffer?.length ?? 0;
 
 /** Le chat et le vocal de bounsbot.com/demo : ouverts à tous, donc tout est limité et rien n'est enregistré */
 @WebSocketGateway({ namespace: 'demo', cors: { origin: '*' }, maxHttpBufferSize: 20_000 })
@@ -114,8 +119,6 @@ export class DemoGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
     visitor.voice = joined;
     visitor.muted = !joined || state.muted !== false;
-    if (joined) void socket.join('voice');
-    else void socket.leave('voice');
     this.update();
     return { ok: true };
   }
@@ -124,7 +127,10 @@ export class DemoGateway implements OnGatewayConnection, OnGatewayDisconnect {
   audio(socket: Socket, packet: unknown) {
     const visitor = this.visitors.get(socket.id);
     if (!visitor?.voice || visitor.muted || !Buffer.isBuffer(packet) || packet.length !== PACKET || !this.allowed(visitor, 'audio', 60, 2000)) return;
-    // volatile : un paquet en retard ne sert plus à rien, mieux vaut le perdre que le faire attendre
-    socket.to('voice').volatile.emit('audio', visitor.id, packet);
+    for (const [id, other] of this.visitors) {
+      // sans WebSocket les paquets partent par petits groupes : ils peuvent attendre un peu, mais pas s'empiler
+      const listener = other.voice && other !== visitor && this.server.sockets.get(id);
+      if (listener && waiting(listener) < MAX_WAITING) listener.emit('audio', visitor.id, packet);
+    }
   }
 }
