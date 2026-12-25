@@ -94,9 +94,11 @@ export class InfractionsService {
         return moderatorStats;
     }
 
-    async findInfractionsWithPagination(page: number, limit: number, guildId: String) {
+    async findInfractionsWithPagination(page: number, limit: number, guildId: String, filters: Record<string, string> = {}) {
         limit = Math.min(Math.max(limit, 1), 100)
-        const infractions = await this.infractions.find({ guildId }).sort({ createdAt: -1 }).skip(Math.max(page, 0) * limit).limit(limit).lean()
+        // du texte seulement : `?type[$ne]=` arrive sous forme d'objet
+        const wanted = Object.fromEntries(['type', 'status', 'userId', 'moderatorId'].filter(key => filters[key] && typeof filters[key] == 'string').map(key => [key, filters[key]]))
+        const infractions = await this.infractions.find({ ...wanted, guildId }).sort({ createdAt: -1 }).skip(Math.max(page, 0) * limit).limit(limit).lean()
 
         return infractions;
     }

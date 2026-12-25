@@ -8,6 +8,7 @@ import { GuildConfigurationSchema } from './schemas/guildConfiguration.schema';
 import { ContentController } from './content.controller';
 import { Ticketing, TicketingSchema } from './schemas/ticketing.schema';
 import { RecurrentMessage, RecurrentMessageSchema } from './schemas/recurrentMessage.schema';
+import { Journal, JournalSchema } from './schemas/journal.schema';
 import { AuthGuildAccessMiddleware } from '../auth/auth.middlewars';
 import { JwtModule } from '@nestjs/jwt';
 
@@ -19,6 +20,7 @@ import { JwtModule } from '@nestjs/jwt';
       { name: 'GuildConfiguration', schema: GuildConfigurationSchema },
       { name: Ticketing.name, schema: TicketingSchema },
       { name: RecurrentMessage.name, schema: RecurrentMessageSchema },
+      { name: Journal.name, schema: JournalSchema },
     ]),
     JwtModule.register({
       secret: process.env.SECRET_JWT,
@@ -27,6 +29,7 @@ import { JwtModule } from '@nestjs/jwt';
   ],
   controllers: [ContentController, GuildController],
   providers: [GuildService],
+  exports: [GuildService],
 })
 export class GuildModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
