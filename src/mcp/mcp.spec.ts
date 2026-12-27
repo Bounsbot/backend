@@ -80,7 +80,7 @@ test('réglages : ancienne valeur montrée, rien écrit avant apply_plan, pas de
 });
 
 test('fonctions : seulement celles prévues', async () => {
-  const { call, written } = make();
+  const { call, written } = make({ answer: () => ({ result: { changes: ['~ a'], warnings: [] } }) });
   for (const feature of ['sanctionMember', 'constructor', undefined]) expect((await call('prepare_feature', { feature })).error).toBeTruthy();
   const { result: { plan } } = await call('prepare_feature', { feature: 'template', options: { act: 'delete', template: { name: 'x' } } });
   await call('apply_plan', { plan });
@@ -116,4 +116,16 @@ test("aucun moyen de supprimer un salon, même avec un template de saison", asyn
   const { call } = make(), template = { name: 'x', actions: [], steps: [{ after: 5, actions: [{ type: 'deleteChannel', target: OPEN }] }] };
   expect((await call('prepare_feature', { feature: 'template', options: { template } })).error).toMatch(/CHANNEL_DELETE/);
   expect((await call('prepare_feature', { feature: 'remove_counter', options: { channel: OPEN } })).error).toMatch(/inconnue/);
+});
+
+test('template : vérifié par le bot avant d’avoir un plan, et l’erreur dit où', async () => {
+  const say = async (answer: any) => (await make({ answer: () => answer }).call('prepare_feature', { feature: 'template', options: { template: { name: 'x' } } }));
+  expect((await say({ error: 'UNKNOWN_FIELD hoist:4', path: 'actions[3].hoist' })).error).toBe('actions[3].hoist : champ non accepté, voir get_guide');
+  expect((await say({ error: 'UNKNOWN_FIELD overwrites:1', path: 'actions[0].overwrites' })).error).toMatch(/rolesAccess/);
+  expect((await say({ error: 'BAD_REQUEST', path: 'actions[1].type' })).error).toMatch(/^actions\[1\]\.type : cette action n’existe pas/);
+  expect((await say({ error: 'SETTING_FORBIDDEN:1', path: 'actions[0].settings.tickets' })).error).toMatch(/^actions\[0\]\.settings\.tickets : un template ne change pas ce réglage/);
+  const { result } = await say({ result: { changes: ['~ a'], warnings: ['#x : CHANNEL_NOT_FOUND'] } });
+  expect(result).toMatchObject({ feature: 'template', changes: ['~ a'], warnings: ['#x : CHANNEL_NOT_FOUND'] });
+  expect(result.plan).toBeTruthy();
+  expect((await make().call('prepare_feature', { feature: 'template' })).error).toBeTruthy();
 });
