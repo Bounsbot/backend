@@ -78,7 +78,8 @@ export class GuildService {
         return answer.result
     }
 
-    async updateConfiguration(guild: string, body: Record<string, any>, userId: string) {
+    /** Réglages connus et valides, prêts à écrire. Rien n'est changé */
+    readChanges(body: Record<string, any>) {
         if (!body || typeof body != 'object') throw new ConfigurationNotExistException()
 
         // seulement les réglages connus : ni opérateurs Mongo ($set…), ni identifiant de guild
@@ -91,6 +92,11 @@ export class GuildService {
 
         const set = Object.fromEntries(Object.entries(flatten(GuildConfigurationSchema, changes)).filter(([key]) => !BOT_ONLY.includes(key)))
         if (!Object.keys(set).length) throw new ConfigurationNotExistException()
+        return { changes, set }
+    }
+
+    async updateConfiguration(guild: string, body: Record<string, any>, userId: string) {
+        const { changes, set } = this.readChanges(body)
 
         const giving = GIVES_ROLES.filter(key => key in changes)
         if (giving.length) {

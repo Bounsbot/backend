@@ -14,6 +14,7 @@ import { AuthModule } from './auth/auth.module';
 import { UserModule } from './users/user.module';
 import { DemoModule } from './demo/demo.module';
 import { InfractionsModule } from './infractions/infractions.module';
+import { McpModule } from './mcp/mcp.module';
 
 @Module({
   imports: [
@@ -34,7 +35,8 @@ import { InfractionsModule } from './infractions/infractions.module';
     AuthModule,
     UserModule,
     InfractionsModule,
-    DemoModule
+    DemoModule,
+    McpModule
   ],
   controllers: [AppController],
 })
