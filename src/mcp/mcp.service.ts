@@ -29,12 +29,21 @@ const PARTS: Record<string, string> = { automod: 'readAutomod', commands: 'readC
 /** Les codes du bot qui ne se comprennent pas tout seuls */
 const EXPLAINED: Record<string, string> = {
     CHANNEL_DELETE: "l'IA ne supprime pas de salon, la personne le fait elle-même sur Discord. Tu peux le cacher ou le déplacer", UNDO_CHANNELS: "ce changement a créé des salons : l'annuler les supprimerait. La personne peut le faire elle-même, /stats, espace privé, « Accès de l'IA »",
-    TEMPLATE_INCOMPLETE: 'il manque un champ obligatoire', BAD_REQUEST: 'champ inconnu, valeur ou type invalide', TEMPLATE_BUSY: 'un autre changement est en cours sur ce serveur, attends sa fin', ROLE_ADMIN: "le rôle Administrateur ne se donne pas par l'IA, la personne doit le faire à la main",
+    TEMPLATE_INCOMPLETE: 'champ obligatoire absent ou vide', BAD_REQUEST: 'valeur ou type invalide', SETTING_FORBIDDEN: 'un template ne change pas ce réglage, voir la liste dans get_guide « features »', SETTING_TWICE: 'ce réglage est donné deux fois, sous ses deux noms. Garde-en un', TEXT_TOO_LONG: 'texte trop long',
+    TEMPLATE_ID: 'un identifiant fait 8 lettres minuscules ou chiffres', TEMPLATE_VARIABLE: 'variable du template inconnue ou sans valeur', TEMPLATE_VARIABLE_NAME: 'nom de 1 à 20 lettres ou chiffres, sans doublon, et kind : text, color, channel ou role', TEMPLATE_CHOICES: '2 à 5 choix différents',
+    TEMPLATE_STEP: 'une étape a besoin d’au moins une action', TEMPLATE_STEP_LATE: 'cette étape tombe après la fin du template', TEMPLATE_STEP_EARLY: 'cette étape tombe avant le début du template', TEMPLATE_DATES: 'la fin doit être après le début', TEMPLATE_REPEAT: 'pour recommencer, il faut une fin, avant le prochain début', TEMPLATE_NO_DATE: 'enabled demande startAt', TOO_SOON: 'cette date est déjà passée', TEMPLATE_BUSY: 'un autre changement est en cours sur ce serveur, attends sa fin', ROLE_ADMIN: "le rôle Administrateur ne se donne pas par l'IA, la personne doit le faire à la main",
     ROLE_POWERFUL: 'un rôle avec du pouvoir ne peut pas être donné par un bouton ou automatiquement', ROLE_ABOVE_YOU: 'rôle au-dessus de celui de la personne, ou géré par Discord', ROLE_TOO_HIGH: 'rôle au-dessus de celui du bot', NOT_SAME_PLACE: '« after » doit être dans la même catégorie et du même genre (texte ou vocal)',
     ACCESS_OR_OVERWRITES: 'choisis access/roles ou overwrites, pas les deux', CARD_ALONE: "une fiche ne se mélange pas avec du texte ou des embeds", MESSAGE_KIND: 'une fiche ne peut pas redevenir un message classique', MESSAGE_TOO_LONG: 'message trop long pour Discord', NOT_MY_MESSAGE: "ce message n'est pas du bot",
     TEMPLATE_BUTTON: 'un bouton a besoin d’un texte ou emoji, et d’un seul de link (https), role, action ou command, sans doublon. Voir get_guide « buttons »', COMMAND_NOT_FOR_BUTTON: 'cette commande ne se lance pas depuis un bouton, voir read_bot_settings « buttons »', EMOJI_NOT_FOUND: 'emoji inconnu : un emoji normal, ou « :nom: » d’un emoji du serveur', MESSAGE_NOT_FOUND: 'message introuvable dans ce salon', TEMPLATE_IMAGE: 'image https://i.imgur.com/… attendue', BAD_LINK: 'lien https attendu', BAD_COLOR: 'couleur « #rrggbb » attendue', DM_CLOSED: 'les messages privés de la personne sont fermés', TOO_MANY: 'trop d’éléments', NOT_FOUND: 'introuvable',
 };
-const explain = (code: string) => { const [name, action] = String(code).split(':'); const field = name.match(/^UNKNOWN_FIELD (\w*)$/); if (field) return `le champ « ${field[1]} » n’existe pas${action ? ` (action ${action})` : ''}, voir get_guide`; return `${name}${action ? ` (action ${action})` : ''}${EXPLAINED[name] ? ` : ${EXPLAINED[name]}` : ''}`; };
+/** @param path où, quand le bot le sait : « actions[3].permissions » */
+const explain = (code: string, path?: string) => {
+    const [name, action] = String(code).split(':'), field = name.match(/^UNKNOWN_FIELD (\w*)$/)?.[1], where = path || (action && `action ${action}`);
+    if (field !== undefined) return `${where ? `${where} : ` : ''}champ${path ? '' : ` « ${field} »`} non accepté${field == 'overwrites' ? ', dans un template utilise access, roles et rolesAccess' : ', voir get_guide'}`;
+    // « rolePanel » dans un template
+    if (name == 'BAD_REQUEST' && /\.type$/.test(path ?? '')) return `${path} : cette action n’existe pas ici, voir get_guide`;
+    return `${where ? `${where} : ` : ''}${EXPLAINED[name] ? `${EXPLAINED[name]} (${name})` : name}`;
+};
 /** « #salon : CODE » */
 const explainEnd = (error: string) => error.replace(/[A-Z_]{4,}$/, (code) => explain(code));
 
@@ -85,7 +94,7 @@ export class McpService {
         catch (error) {
             if (error instanceof Refusal) return { error: error.message };
             if (error instanceof BotUnavailableException) return { error: "Bouns'Bot ne répond pas pour le moment. Réessaie dans une minute." };
-            if (error instanceof HttpException) { const { message } = error.getResponse() as any; return { error: [message].flat().map(explain).join(', ') }; }
+            if (error instanceof HttpException) { const { message } = error.getResponse() as any; return { error: [message].flat().map(code => explain(code)).join(', ') }; }
             this.logger.error(`${name} : ${error.stack}`);
             return { error: 'Erreur inattendue, rien de plus n’a été fait.' };
         }
@@ -110,7 +119,7 @@ export class McpService {
     private async ask(guildId: string, userId: string, action: string, data: object = {}) {
         const answer = await this.events.askGuild(guildId, 'AI', [{ guildId, userId, action, data }], 25_000);
         if (!answer || answer.error == 'GUILD_UNAVAILABLE') throw new BotUnavailableException();
-        need(!answer.error, explain(answer.error));
+        need(!answer.error, explain(answer.error, answer.path));
         return answer.result;
     }
 
@@ -147,6 +156,11 @@ export class McpService {
                 need(Object.hasOwn(FEATURES, data.feature), 'Fonction inconnue, voir get_guide « features »');
                 // un template enregistré ici pourrait sinon supprimer des salons à sa date
                 need(!/"type":"deleteChannel"/.test(JSON.stringify(data.options ?? {})), explain('CHANNEL_DELETE'));
+                if (data.feature == 'template') {
+                    // refusé ici plutôt qu'au moment d'appliquer
+                    const { warnings, ...shown } = await this.ask(guildId, userId, 'prepareTemplate', { template: data.options?.template });
+                    return this.keep({ userId, guildId, kind: 'feature', name: 'template', deletes: false, payload: { template: data.options.template } }, { feature: 'template', ...shown, ...(warnings.length && { warnings: warnings.map(explainEnd) }) });
+                }
                 const deletes = data.feature == 'poll' && data.options?.act == 'delete';
                 return this.keep({ userId, guildId, kind: 'feature', name: data.feature, deletes, payload: data.options ?? {} }, { feature: data.feature, options: data.options ?? {} });
             }

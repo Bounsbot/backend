@@ -39,7 +39,8 @@ createPoll {target, question, choices: [2 à 5], maxVotes?, duration?: minutes}
 createEvent {name, location, description?, image?: Imgur}
 
 SERVEUR
-editServer {name?, nickname?: pseudo du bot, icon?, banner?} et createEmoji {name, image} : images https://i.imgur.com/… seulement.`;
+editServer {name?, nickname?: pseudo du bot, icon?, banner?} et createEmoji {name, image} : images https://i.imgur.com/… seulement.
+editSettings {settings} : réglages du bot, remis comme avant quand on annule. Liste dans get_guide « features ».`;
 
 const MESSAGES = `Un message est une fiche OU un texte avec des embeds. Préfère la fiche : c'est le style de Bouns'Bot.
 
@@ -97,9 +98,33 @@ voice_hub {create?: true (crée le salon), hubs?: [vocaux], name?: "Salon de {us
 add_counter {type: MEMBERS|ONLINE|VOICE|BOOSTS|ROLE|GOAL, name?: "Membres : {nb}", role?, parent?: catégorie} salon compteur.
 tag_role {role: identifiant ou null} rôle de ceux qui portent le tag du serveur.
 giveaway {id, act: end|reroll} et poll {id, act: close|open|end|delete} : voir « activities ».
-template {template: {name, startAt, endAt, repeat: YEAR|MONTH|WEEK, enabled, actions, steps?: [{after: minutes depuis le début, repeat?: DAY|WEEK, times?, actions}], endActions?}} enregistre un template de saison, qui s'applique et se retire tout seul à ses dates. Mêmes actions que prepare_changes sauf overwrites, after, above et memberRoles ; ses messages s'écrivent {target, content, title?, color?, image?, buttons?} et ses identifiants font 8 lettres ou chiffres.
+template {template} enregistre un template de saison, voir plus bas.
 backup {} envoie une sauvegarde du serveur en message privé.
-Une fonction ne s'annule pas avec undo_change : pour revenir en arrière, prépare l'inverse.`;
+Une fonction ne s'annule pas avec undo_change : pour revenir en arrière, prépare l'inverse.
+
+TEMPLATE DE SAISON : il s'applique et se retire tout seul à ses dates.
+{_id?: pour remplacer un template existant (read_bot_settings « templates »), sinon il est créé, name, startAt, endAt, repeat: YEAR|MONTH|WEEK, enabled, vars?, actions, steps?, endActions?}
+prepare_feature vérifie tout et donne le chemin de l'erreur (« actions[3].permissions »). « warnings » : ce qui ratera sur Discord si rien ne change.
+actions : au début. Remises comme avant à la fin, sauf avec "keep": true. steps : pendant. endActions : après la remise en état, elles restent.
+"id" d'une action : 8 lettres minuscules ou chiffres, à viser avec « new:abcd1234 ».
+
+Actions : les mêmes que prepare_changes (get_guide « actions »), avec ces différences.
+- Droits : seulement access, roles et rolesAccess. Salon ouvert à tous mais caché à un rôle : {"type": "createChannel", "kind": "text", "name": "…", "access": "open", "roles": ["ID_ROLE"], "rolesAccess": "hidden"}. overwrites et after sont refusés.
+- sendMessage {target, content, title?, color?, image?, reactions?: ["🐟"], pin?: true, keep?, buttons?: [{"label", "emoji"?, "link" ou "role"}]}, pas « message ».
+- editRole sans hoist, mentionable, above. Refusés : memberRoles, rolePanel, reactionRoles, editMessage, deleteMessage, deleteChannel.
+
+RÉGLAGES DU BOT
+{"type": "editSettings", "settings": {"welcome": {"guild": {"content": "…", "defaultPseudo": "{user} 💘"}}, "voice": {"name": "💘ㆍChez {pseudo}"}, "xpConfig": {"multiplicator": 2}}, "keep"?: true}
+Autorisés, et aucun autre : welcome.guild.content (1900), .defaultPseudo (32), .background, .design (0 à 3, -1 : sans image), .colorAmbiance, .colorText ; voice.name (100, nom des vocaux temporaires) ; rankCardLink, rankCardColor ["#rrggbb"], rankOverlayColor, rankOverlayOpacity (0 à 1) ; xpConfig.multiplicator (0.25 à 3) ; xpMessage (1800) ; birthday.message (1000). Images : https://i.imgur.com/… seulement.
+À la fin l'ancienne valeur revient, sauf si l'équipe l'a changée entre-temps. Pour agir quand même après la fin : editSettings dans endActions.
+XP doublé : {"type": "editSettings", "xp": 2}, ce que font les modèles Nouvel An, Anniversaire et Week-end XP doublé. C'est le même réglage que xpConfig.multiplicator : jamais les deux dans une action. read_bot_settings « templates » montre les noms courts : welcome, welcomeImage, welcomeColor, welcomeTextColor, welcomeDesign, welcomePseudo, voiceName, rankImage, rankColors, rankOverlayColor, rankOverlayOpacity, levelMessage, xp, birthdayMessage. Les deux écritures marchent.
+
+ÉTAPES
+{"at": {"day": 5, "time": "21:00"}, "actions": […]} : jour 1 = jour du début, heure de Paris, juste même si l'heure change pendant le template.
+{"after": 1440, "actions": […]} : minutes après le début, à la montre.
+L'un ou l'autre, puis repeat?: DAY|WEEK et times?. {step} écrit le numéro du passage, {step:un|deux} un texte par passage.
+
+La personne peut essayer un template sur un serveur de test avec « Tester », sur le site : tout est joué puis annulé.`;
 
 /** Le schéma accepte n'importe quoi dans ces listes : un mauvais format casserait la fonction sans un mot */
 const ID_LISTS = ['camAccessRole', 'camChannels', 'welcomeRole.roles', 'channelAutoThread', 'tickets.roles', 'xpConfig.channels', 'xpConfig.roles', 'logs.excludeMessageChannels', 'logs.excludeVocalChannels'];
@@ -107,7 +132,7 @@ export const badLists = (set: Record<string, any>) => ID_LISTS.filter(path => pa
 
 /** Ce que les noms ne disent pas */
 const HINTS: Record<string, string> = {
-    'welcome.guild.design': "modèle d'image, 0 : aucun", 'welcome.guild.content': 'texte du message de bienvenue', 'welcome.guild.channel': 'salon', 'welcome.guild.background': "image de fond", 'welcome.guild.defaultPseudo': 'pseudo donné aux nouveaux',
+    'welcome.guild.design': "modèle d'image : 0 à 3, -1 : aucun", 'welcome.guild.content': 'texte du message de bienvenue', 'welcome.guild.channel': 'salon', 'welcome.guild.background': "image de fond", 'welcome.guild.defaultPseudo': 'pseudo donné aux nouveaux',
     'welcomeRole.roles': 'rôles donnés aux nouveaux', gainRolesLevels: 'rôles par niveau : [{"level": 5, "role": {"id": "…", "name": "…", "color": "#…"}}]', gainRolesLevelsOnlyActualRole: 'ne garder que le dernier rôle', gainRolesLevelsSend: 'où annoncer un rôle gagné',
     xpMessageType: 'où annoncer un niveau', xpMessageChannel: 'salon, si CUSTOM_CHANNEL', xpMessage: 'texte du niveau gagné', 'xpConfig.multiplicator': '0.25 à 3', 'xpConfig.channelType': 'ALL_WITHOUT : partout sauf la liste ; WITHOUT_EXCEPT : seulement la liste',
     'logs.message': 'salon, "0" : éteint (pareil pour les autres logs)', 'tickets.roles': 'rôles qui répondent aux tickets', 'tickets.category': 'catégorie des tickets', 'tickets.transcriptChannel': 'salon des copies de tickets', 'tickets.closeEmpty': 'minutes, 0 : jamais',
