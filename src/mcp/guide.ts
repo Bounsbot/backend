@@ -90,7 +90,7 @@ const VARIABLES = `Remplacées au moment de l'envoi, dans les textes et les noms
 Bienvenue : {user} {userMention} {accountAge} en plus. Niveaux : {user} {level} {xp} {nextLevel} {xpLeft} {role} en plus. Anniversaires et tickets : {user}. Compteurs : {nb}.`;
 
 const FEATURES_TEXT = `prepare_feature {feature, options}. L'état actuel se lit avec read_bot_settings.
-panel {panel: verification|counter|gaming|boost, channel: identifiant ou null pour arrêter, start?: nombre de départ du compteur} envoie ou déplace le message de la fonction. Pour verification, règle d'abord verification.role avec prepare_settings.
+panel {panel: verification|counter|gaming|boost|music, channel: identifiant ou null pour arrêter, start?: nombre de départ du compteur, create?: true (music sans channel : crée le salon)} envoie ou déplace le message de la fonction. Pour verification, règle d'abord verification.role avec prepare_settings. music : salon où l'on écrit un titre pour le lancer, tous les autres messages y sont effacés, même ceux des administrateurs.
 refresh_verification {} met à jour le texte du message de vérification.
 automod {key: voir read_bot_settings « automod », enabled, alert?: salon d'alerte, seconds?: durée d'exclusion}
 command {name: voir « commands », active} active une commande optionnelle.
@@ -115,7 +115,7 @@ Actions : les mêmes que prepare_changes (get_guide « actions »), avec ces dif
 
 RÉGLAGES DU BOT
 {"type": "editSettings", "settings": {"welcome": {"guild": {"content": "…", "defaultPseudo": "{user} 💘"}}, "voice": {"name": "💘ㆍChez {pseudo}"}, "xpConfig": {"multiplicator": 2}}, "keep"?: true}
-Autorisés, et aucun autre : welcome.guild.content (1900), .defaultPseudo (32), .background, .design (0 à 3, -1 : sans image), .colorAmbiance, .colorText ; voice.name (100, nom des vocaux temporaires) ; rankCardLink, rankCardColor ["#rrggbb"], rankOverlayColor, rankOverlayOpacity (0 à 1) ; xpConfig.multiplicator (0.25 à 3) ; xpMessage (1800) ; birthday.message (1000). Images : https://i.imgur.com/… seulement.
+Autorisés, et aucun autre : welcome.guild.content (1900), .defaultPseudo (32), .background, .design (0 à 6 : diagonale, verre, vagues, portrait, billet, BD, polaroïd ; -1 : sans image), .colorAmbiance, .colorText ; voice.name (100, nom des vocaux temporaires) ; rankCardLink, rankCardColor ["#rrggbb"], rankOverlayColor, rankOverlayOpacity (0 à 1) ; xpConfig.multiplicator (0.25 à 3) ; xpMessage (1800) ; birthday.message (1000). Images : https://i.imgur.com/… seulement.
 À la fin l'ancienne valeur revient, sauf si l'équipe l'a changée entre-temps. Pour agir quand même après la fin : editSettings dans endActions.
 XP doublé : {"type": "editSettings", "xp": 2}, ce que font les modèles Nouvel An, Anniversaire et Week-end XP doublé. C'est le même réglage que xpConfig.multiplicator : jamais les deux dans une action. read_bot_settings « templates » montre les noms courts : welcome, welcomeImage, welcomeColor, welcomeTextColor, welcomeDesign, welcomePseudo, voiceName, rankImage, rankColors, rankOverlayColor, rankOverlayOpacity, levelMessage, xp, birthdayMessage. Les deux écritures marchent.
 
@@ -132,7 +132,7 @@ export const badLists = (set: Record<string, any>) => ID_LISTS.filter(path => pa
 
 /** Ce que les noms ne disent pas */
 const HINTS: Record<string, string> = {
-    'welcome.guild.design': "modèle d'image : 0 à 3, -1 : aucun", 'welcome.guild.content': 'texte du message de bienvenue', 'welcome.guild.channel': 'salon', 'welcome.guild.background': "image de fond", 'welcome.guild.defaultPseudo': 'pseudo donné aux nouveaux',
+    'welcome.guild.design': "modèle d'image : 0 à 6, 100 : visuel créé sur le site, -1 : aucun", 'welcome.guild.custom': 'visuel créé sur le site : fond et éléments (avatar, text, shape, image) sur 1200 x 500', 'welcome.guild.content': 'texte du message de bienvenue', 'welcome.guild.channel': 'salon', 'welcome.guild.background': "image de fond", 'welcome.guild.defaultPseudo': 'pseudo donné aux nouveaux',
     'welcomeRole.roles': 'rôles donnés aux nouveaux', gainRolesLevels: 'rôles par niveau : [{"level": 5, "role": {"id": "…", "name": "…", "color": "#…"}}]', gainRolesLevelsOnlyActualRole: 'ne garder que le dernier rôle', gainRolesLevelsSend: 'où annoncer un rôle gagné',
     xpMessageType: 'où annoncer un niveau', xpMessageChannel: 'salon, si CUSTOM_CHANNEL', xpMessage: 'texte du niveau gagné', 'xpConfig.multiplicator': '0.25 à 3', 'xpConfig.channelType': 'ALL_WITHOUT : partout sauf la liste ; WITHOUT_EXCEPT : seulement la liste',
     'logs.message': 'salon, "0" : éteint (pareil pour les autres logs)', 'tickets.roles': 'rôles qui répondent aux tickets', 'tickets.category': 'catégorie des tickets', 'tickets.transcriptChannel': 'salon des copies de tickets', 'tickets.closeEmpty': 'minutes, 0 : jamais',
@@ -140,7 +140,7 @@ const HINTS: Record<string, string> = {
     channelOnly: 'salons réservés : {"identifiant": [{"type": "MEDIA"}]}', reactionChannel: 'réactions automatiques : {"identifiant": ["👍"]}', channelAutoThread: 'salons où chaque message ouvre un fil', starChannel: 'salon des messages favoris', starMinCount: 'étoiles nécessaires',
     'renameConfig.wordsList': 'mots interdits : ["…"]', rankCardColor: 'une couleur, ou plusieurs pour un dégradé : ["#rrggbb"]',
     autoInfractions: 'sanctions automatiques : [{"target": "infraction", "target_count": 3, "target_time": ms, "action": "WARN|MUTE|TEMPMUTE|KICK|BAN|TEMPBAN", "action_time": ms}]',
-    muteRole: 'rôle', rename: 'renomme les pseudos déplacés', camDisabled: 'interdit la caméra', volumeLevel: 'volume de la musique', appealChannel: 'salon des demandes de débannissement',
+    muteRole: 'rôle', rename: 'renomme les pseudos déplacés', camDisabled: 'interdit la caméra', volumeLevel: 'volume de la musique', voteSkip: 'la moitié du vocal vote pour passer un morceau', singlePlayer: 'un seul message du lecteur pour toute la file', appealChannel: 'salon des demandes de débannissement',
 };
 /** Tous les réglages, lus dans le schéma : la liste ne peut pas être en retard sur lui */
 export const describeSettings = (schema: Schema, prefix = ''): string[] => Object.entries(schema.paths).flatMap(([key, type]: [string, any]) => {
