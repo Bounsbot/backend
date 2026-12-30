@@ -13,6 +13,16 @@ export class BirthdayConfiguration {
     message: string;
 }
 
+/** Écrit par le bot seulement, voir sound/musicChannel.js de son côté */
+@Schema({ _id: false })
+export class MusicChannelConfiguration {
+    @Prop({ type: String, default: null })
+    channel: string;
+
+    @Prop({ type: String, default: null })
+    message: string;
+}
+
 @Schema({ _id: false })
 export class SuggestionsConfiguration {
     @Prop({ type: String, default: null })

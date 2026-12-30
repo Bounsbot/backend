@@ -9,11 +9,11 @@ import { PalierConfiguration } from './nested/PalierConfiguration.schema';
 import { gainRolesLevelsConfiguration } from './nested/gainRolesLevels.schema';
 import { LogsConfiguration } from './nested/logsConfiguration.schema';
 import { AutoInfractions } from './nested/autoInfractions.schema';
-import { BirthdayConfiguration, GamingConfiguration, SuggestionsConfiguration, VerificationConfiguration } from './nested/community.schema';
+import { BirthdayConfiguration, GamingConfiguration, MusicChannelConfiguration, SuggestionsConfiguration, VerificationConfiguration } from './nested/community.schema';
 import { TicketsConfiguration } from './nested/ticketsConfiguration.schema';
 
 /** Réglages qui changent avec un message ou un salon sur Discord : seul le bot les écrit, par `POST /guilds/bot/:action` */
-export const BOT_ONLY = ['counterChannel', 'boostChannel', 'boostMessage', 'statChannels', 'tagRole', 'gaming.channel', 'gaming.message', 'verification.channel', 'verification.message'];
+export const BOT_ONLY = ['counterChannel', 'boostChannel', 'boostMessage', 'statChannels', 'tagRole', 'gaming.channel', 'gaming.message', 'verification.channel', 'verification.message', 'musicChannel.channel', 'musicChannel.message'];
 
 /** Réglages qui font donner des rôles par le bot */
 export const GIVES_ROLES = ['welcomeRole', 'gainRolesLevels', 'counterRole', 'discordStreak', 'birthday', 'gaming', 'verification'];
@@ -45,6 +45,15 @@ export class GuildConfiguration {
 
   @Prop({ type: Boolean, default: true })
   musique: Boolean;
+
+  @Prop({ type: MusicChannelConfiguration, default: {} })
+  musicChannel: MusicChannelConfiguration;
+
+  @Prop({ type: Boolean, default: false })
+  voteSkip: Boolean;
+
+  @Prop({ type: Boolean, default: false })
+  singlePlayer: Boolean;
 
   @Prop({ type: Boolean, default: true })
   radio: Boolean;

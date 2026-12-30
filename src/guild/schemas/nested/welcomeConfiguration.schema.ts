@@ -1,6 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Expose } from 'class-transformer';
 import { Document } from 'mongoose';
+import { isWelcomeCard } from '../../utils/welcomeCard';
 
 @Schema({ _id: false })
 class DirectMessageWelcomeConfiguration extends Document {
@@ -65,6 +66,11 @@ class GuildWelcomeConfiguration extends Document {
     @Prop({ type: String, default: "https://i.imgur.com/0QIj93P.png" })
     @Expose()
     background: String;
+
+    /** Visuel créé sur le site, affiché quand `design` vaut 100 */
+    @Prop({ type: Object, default: null, validate: isWelcomeCard })
+    @Expose()
+    custom: Object;
 }
 
 @Schema({ _id: false })
